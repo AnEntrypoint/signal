@@ -410,6 +410,17 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     }
     return bmp;
   };
+  const countPerSecond = (kind) => {
+    const t = Math.floor(Date.now() / 1000);
+    const rows = (P.perSec ||= []);
+    let row = rows[rows.length - 1];
+    if (!row || row.t !== t) { row = { t, transfer: 0, close: 0 }; rows.push(row); if (rows.length > 90) rows.shift(); }
+    row[kind] += 1;
+  };
+  const transferToBitmap = OffscreenCanvas.prototype.transferToImageBitmap;
+  OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); return transferToBitmap.apply(this, args); };
+  const closeBitmap = ImageBitmap.prototype.close;
+  ImageBitmap.prototype.close = function (...args) { countPerSecond('close'); return closeBitmap.apply(this, args); };
 };
 const probeInit = (cfg) => {
   const keep = cfg.keep;
