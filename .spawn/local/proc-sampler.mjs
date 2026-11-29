@@ -1,18 +1,28 @@
-import { readdirSync, readFileSync, appendFileSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync, appendFileSync } from 'node:fs';
 const [mode, ...rest] = process.argv.slice(2);
 const readText = (path) => { try { return readFileSync(path, 'utf8'); } catch { return null; } };
 const field = (text, key) => { const m = text.match(new RegExp('^' + key + ':\\s+(\\d+)', 'm')); return m ? Number(m[1]) : null; };
+const readLink = (path) => { try { return readlinkSync(path); } catch { return null; } };
 const sampleProcs = (needle) => {
   const procs = [];
   for (const name of readdirSync('/proc')) {
     if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
-    const cmd = readText('/proc/' + name + '/cmdline');
-    if (!cmd || !cmd.includes(needle)) continue;
+    const raw = readText('/proc/' + name + '/cmdline');
+    if (!raw || !raw.includes(needle)) continue;
     const status = readText('/proc/' + name + '/status');
     if (!status) continue;
     const roll = readText('/proc/' + name + '/smaps_rollup');
-    const typeArg = cmd.split('\0').find((a) => a.startsWith('--type='));
-    procs.push({ pid: Number(name), ppid: field(status, 'PPid'), type: typeArg ? typeArg.slice('--type='.length) : 'browser', rss: field(status, 'VmRSS'), pd: roll ? field(roll, 'Private_Dirty') : null });
+    const words = raw.split(/\0| /).filter(Boolean);
+    const typeArg = words.find((a) => a.startsWith('--type='));
+    procs.push({
+      pid: Number(name),
+      ppid: field(status, 'PPid'),
+      type: typeArg ? typeArg.slice('--type='.length) : 'browser',
+      rss: field(status, 'VmRSS'),
+      pd: roll ? field(roll, 'Private_Dirty') : null,
+      exe: readLink('/proc/' + name + '/exe'),
+      cmd: raw.replace(/\0/g, ' ').slice(0, 240),
+    });
   }
   return procs;
 };
@@ -50,7 +60,7 @@ if (mode === 'sample') {
       row.lastPdKb = s.pd;
     }
     for (const p of line.procs) {
-      const q = perPid[p.pid] || (perPid[p.pid] = { type: p.type, ppid: p.ppid, firstT: at, peakPdKb: 0, peakRssKb: 0 });
+      const q = perPid[p.pid] || (perPid[p.pid] = { type: p.type, ppid: p.ppid, cmd: p.cmd, exe: p.exe, firstT: at, peakPdKb: 0, peakRssKb: 0 });
       q.peakPdKb = Math.max(q.peakPdKb, p.pd || 0);
       q.peakRssKb = Math.max(q.peakRssKb, p.rss || 0);
       q.lastT = at;
