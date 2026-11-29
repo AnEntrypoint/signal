@@ -592,6 +592,19 @@ page.on('worker', (w) => {
 });
 await page.setViewportSize({ width: __VIEW_W__, height: __VIEW_H__ });
 mark('viewport-set');
+await page.exposeFunction('__pageCounts', (line) => fs.appendFileSync(OUT + '/page-counts.jsonl', line + '\n'));
+await page.addInitScript(() => {
+  const counts = { transferFromImageBitmap: 0, close: 0 };
+  const wrap = (proto, name, key) => {
+    const original = proto && proto[name];
+    if (typeof original !== 'function') return;
+    proto[name] = function (...args) { counts[key] += 1; return original.apply(this, args); };
+  };
+  wrap(globalThis.ImageBitmapRenderingContext && ImageBitmapRenderingContext.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
+  wrap(globalThis.OffscreenCanvas && OffscreenCanvas.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
+  wrap(globalThis.ImageBitmap && ImageBitmap.prototype, 'close', 'close');
+  setInterval(() => { if (window.__pageCounts) window.__pageCounts(JSON.stringify({ t: Date.now(), frame: location.pathname.slice(0, 40), counts: { ...counts } })); }, 1000);
+});
 await page.goto(TARGET, { waitUntil: 'commit', timeout: 120000 }).catch((e) => consoleLines.push('NAV ' + String(e.message).slice(0, 200)));
 mark('goto-commit');
 await wait(15000);
