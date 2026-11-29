@@ -1,5 +1,6 @@
 #!/bin/bash
 set -u
+if [ -n "${PROBE_PROFILE:-}" ]; then . "$PROBE_PROFILE"; fi
 WORLD=/workspace/signal/world/signal-stage
 TARGET="$1"
 MODE="${2:-live}"
