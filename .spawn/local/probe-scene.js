@@ -555,7 +555,7 @@ await context.route(/6d66a223-/, async (route) => {
   const show = (x) => (x === null ? 'null' : typeof x === 'object' ? JSON.stringify(x).slice(0, 80) : String(x));
   const wrapper = 'function vq(...a){const out=vq0(...a);try{new BroadcastChannel("spawn-probe").postMessage({kind:"vq-call",variant:"' + id + '",args:a.map(' + show.toString() + ').slice(0,7),out:out});}catch(_){}return out;}function vq0(e,t,r=rq,i=!1,n=!1,l=null,s=!1){';
   let body = src.replace(needle, wrapper);
-  if (process.env.PARKED_FIX === '1') body = body.replace(PARKED_FROM, PARKED_TO);
+  if (__PARKED__ === 1) { body = body.replace(PARKED_FROM, PARKED_TO); fs.appendFileSync(OUT + '/parked.log', 'applied ' + (body.includes(PARKED_TO) ? 1 : 0) + ' ' + route.request().url().slice(0, 80) + '\n'); }
   return route.fulfill({ response, body });
 });
 await context.route(/\.m?js(\?|$)/, async (route) => {
