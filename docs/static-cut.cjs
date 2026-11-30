@@ -1,12 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const [source, overlayRoot, mode] = process.argv.slice(2);
-const target = path.join(overlayRoot, 'signal');
+const [source, targetSignal, mode] = process.argv.slice(2);
 const patched = mode !== 'control';
-fs.rmSync(overlayRoot, { recursive: true, force: true });
-fs.mkdirSync(target, { recursive: true });
-fs.copyFileSync(path.join(path.dirname(process.argv[1]), 'ws-stub.js'), path.join(target, 'ws-stub.js'));
-fs.writeFileSync(path.join(target, 'worker-probe.js'), fs.readFileSync(path.join(path.dirname(process.argv[1]), 'worker-probe.js'), 'utf8').split('__' + 'OFF__').join('none'));
+const here = path.dirname(process.argv[1]);
 const tag = '<script src="/signal/ws-stub.js"></script>';
 const watchdog = [
   { name: /^2e743592-.*\.mjs$/, edits: [
@@ -26,10 +22,15 @@ const applyEdits = (name, text) => {
   }
   return out;
 };
+fs.rmSync(targetSignal, { recursive: true, force: true });
+fs.mkdirSync(targetSignal, { recursive: true });
+fs.copyFileSync(path.join(here, 'ws-stub.js'), path.join(targetSignal, 'ws-stub.js'));
+fs.writeFileSync(path.join(targetSignal, 'worker-probe.js'), fs.readFileSync(path.join(here, 'worker-probe.js'), 'utf8').split('__' + 'OFF__').join('none'));
+let copied = 0, patchedFiles = 0, htmlFiles = 0;
 const walk = (dir, rel) => {
   for (const name of fs.readdirSync(dir)) {
     const from = path.join(dir, name);
-    const to = path.join(target, rel, name);
+    const to = path.join(targetSignal, rel, name);
     const stat = fs.statSync(from);
     if (stat.isDirectory()) {
       fs.mkdirSync(to, { recursive: true });
@@ -37,12 +38,15 @@ const walk = (dir, rel) => {
     } else if (name.endsWith('.html')) {
       const html = fs.readFileSync(from, 'utf8');
       fs.writeFileSync(to, /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + tag) : tag + html);
+      htmlFiles += 1;
     } else if (patched && name.endsWith('.mjs') && watchdog.some((rule) => rule.name.test(name))) {
       fs.writeFileSync(to, applyEdits(name, fs.readFileSync(from, 'utf8')));
+      patchedFiles += 1;
     } else {
-      fs.symlinkSync(from, to);
+      fs.copyFileSync(from, to);
+      copied += 1;
     }
   }
 };
 walk(source, '');
-console.log('OVERLAY ' + target + ' mode=' + (patched ? 'patched' : 'control') + ' entries=' + fs.readdirSync(target).length);
+console.log('STATIC_CUT ' + targetSignal + ' mode=' + (patched ? 'patched' : 'control') + ' copied=' + copied + ' html=' + htmlFiles + ' watchdog_patched=' + patchedFiles);
