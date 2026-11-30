@@ -42,5 +42,10 @@
   document.addEventListener('visibilitychange', () => trace('visibility', { state: document.visibilityState }));
   window.addEventListener('pagehide', () => trace('pagehide', { href: location.href.slice(0, 120) }));
   window.addEventListener('pageshow', () => trace('pageshow', { href: location.href.slice(0, 120) }));
+  trace('gpu', { hasGpu: Boolean(navigator.gpu), href: location.href.slice(0, 100) });
+  let frameCount = 0;
+  const rafNative = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => { frameCount += 1; return rafNative(callback); };
+  setInterval(() => { if (frameCount > 0) trace('frames', { perSec: frameCount }); frameCount = 0; }, 1000);
   trace('stub-installed', { href: location.href.slice(0, 160) });
 })();
