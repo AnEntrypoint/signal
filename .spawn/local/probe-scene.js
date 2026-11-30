@@ -422,6 +422,9 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
   const closeBitmap = ImageBitmap.prototype.close;
   ImageBitmap.prototype.close = function (...args) { countPerSecond('close'); return closeBitmap.apply(this, args); };
   const SKIP = '__SKIP__';
+  let lastDevice = null;
+  const requestDeviceCounted = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (...args) { const device = await requestDeviceCounted.apply(this, args); lastDevice = device; return device; };
   const reusedTextures = new Map();
   const reusedBindGroups = new WeakMap();
   let reusedImport = null;
@@ -435,13 +438,13 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     createBindGroup(original, self, args) { const layout = args[0].layout; if (!reusedBindGroups.has(layout)) reusedBindGroups.set(layout, original.apply(self, args)); return reusedBindGroups.get(layout); },
     importExternalTexture(original, self, args) { if (reusedImport === null) reusedImport = original.apply(self, args); return reusedImport; },
     copyExternalImageToTexture() { return undefined; },
-    submit() { return undefined; },
+    submit(original, self, args) { if (SKIP === 'submitwork') return original.call(self, [lastDevice.createCommandEncoder().finish()]); return undefined; },
   };
   const skipStepOf = { createTexture: 'createTexture', createBindGroup: 'createBindGroup', importExternalTexture: 'copy', copyExternalImageToTexture: 'copy', submit: 'submit' };
   for (const [proto, name, key] of [[GPUDevice.prototype, 'createTexture', 'createTexture'], [GPUDevice.prototype, 'createBindGroup', 'createBindGroup'], [GPUDevice.prototype, 'importExternalTexture', 'importExternalTexture'], [GPUQueue.prototype, 'submit', 'submit'], [GPUQueue.prototype, 'copyExternalImageToTexture', 'copyExternal']]) {
     const original = proto && proto[name];
     if (typeof original !== 'function') continue;
-    proto[name] = function (...args) { countPerSecond(key); if (SKIP === skipStepOf[name]) return skipWrap[name](original, this, args); return original.apply(this, args); };
+    proto[name] = function (...args) { countPerSecond(key); if (SKIP === skipStepOf[name] || (name === 'submit' && SKIP === 'submitwork')) return skipWrap[name](original, this, args); return original.apply(this, args); };
   }
   const BACKPRESSURE = __BACKPRESSURE__ === 1;
   let inFlight = 0;
