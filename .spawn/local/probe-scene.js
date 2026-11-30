@@ -418,7 +418,7 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     row[kind] = (row[kind] || 0) + 1;
   };
   const transferToBitmap = OffscreenCanvas.prototype.transferToImageBitmap;
-  OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); if (SKIP === 'bitmap' || (BACKPRESSURE && inFlight > 2)) return null; return transferToBitmap.apply(this, args); };
+  OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); if (SKIP === 'bitmap' || offOn('bitmap') || (BACKPRESSURE && inFlight > 2)) return null; return transferToBitmap.apply(this, args); };
   const closeBitmap = ImageBitmap.prototype.close;
   ImageBitmap.prototype.close = function (...args) { countPerSecond('close'); return closeBitmap.apply(this, args); };
   const SKIP = '__SKIP__';
@@ -445,6 +445,32 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     const original = proto && proto[name];
     if (typeof original !== 'function') continue;
     proto[name] = function (...args) { countPerSecond(key); if (SKIP === skipStepOf[name] || (name === 'submit' && SKIP === 'submitwork')) return skipWrap[name](original, this, args); return original.apply(this, args); };
+  }
+  const OFF = '__OFF__'.split(',');
+  const offOn = (group) => OFF.includes(group);
+  const offWrap = (proto, name, group) => {
+    const original = proto && proto[name];
+    if (typeof original !== 'function') return;
+    proto[name] = function (...args) { if (offOn(group)) return undefined; return original.apply(this, args); };
+  };
+  offWrap(GPUQueue.prototype, 'writeBuffer', 'uploads');
+  offWrap(GPUQueue.prototype, 'writeTexture', 'uploads');
+  offWrap(GPUCommandEncoder.prototype, 'copyTextureToBuffer', 'readbacks');
+  offWrap(GPUCommandEncoder.prototype, 'copyBufferToBuffer', 'readbacks');
+  offWrap(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'compute');
+  offWrap(GPURenderPassEncoder.prototype, 'draw', 'draws');
+  offWrap(GPURenderPassEncoder.prototype, 'drawIndexed', 'draws');
+  const reuseCache = new Map();
+  for (const name of ['createBuffer', 'createBindGroup', 'createTexture', 'createSampler', 'createShaderModule', 'createRenderPipeline', 'createComputePipeline']) {
+    const original = GPUDevice.prototype[name];
+    if (typeof original !== 'function') continue;
+    GPUDevice.prototype[name] = function (...args) {
+      if (!offOn('creates')) return original.apply(this, args);
+      let key;
+      try { key = name + ':' + JSON.stringify(args[0]); } catch (error) { return original.apply(this, args); }
+      if (!reuseCache.has(key)) reuseCache.set(key, original.apply(this, args));
+      return reuseCache.get(key);
+    };
   }
   const BACKPRESSURE = __BACKPRESSURE__ === 1;
   let inFlight = 0;
