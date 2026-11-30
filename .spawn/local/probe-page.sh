@@ -13,6 +13,7 @@ if [ "$MODE" = serve ]; then
   echo $! > "$OUT/server.pid"
   for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/__health > /dev/null && break; sleep 0.5; done
 fi
+if curl -sf http://127.0.0.1:9333/json/version > /dev/null 2>&1; then echo "probe rc=1 session=0 out=$OUT port_busy_9333"; exit 1; fi
 setsid env DISPLAY=:1 ${PROBE_BROWSER:-/usr/lib/chromium/chromium.real} --no-sandbox --user-data-dir="$OUT/profile" --remote-debugging-port=9333 --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1" --no-first-run --no-default-browser-check --enable-logging=stderr --vmodule=oom_priority_manager=2,memory_pressure_monitor_linux=2,sad_tab=2 --enable-unsafe-webgpu --enable-features=Vulkan,WebGPU --use-angle=vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader --enable-logging=stderr --vmodule=render_process_host*=2,child_process*=2,zygote*=2,tab_manager*=2,memory_pressure*=2,bad_message*=2,process_metrics*=1 ${CHROME_EXTRA:-} about:blank > "$OUT/browser.out" 2>&1 &
 echo $! > "$OUT/browser.pid"
 for i in $(seq 1 60); do curl -sf http://127.0.0.1:9333/json/version > "$OUT/version.json" && break; sleep 0.5; done
