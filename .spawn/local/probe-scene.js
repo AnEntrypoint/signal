@@ -451,7 +451,7 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
   const offWrap = (proto, name, group) => {
     const original = proto && proto[name];
     if (typeof original !== 'function') return;
-    proto[name] = function (...args) { if (offOn(group)) return undefined; return original.apply(this, args); };
+    proto[name] = function (...args) { if (offOn(group)) { P.offHits = P.offHits || {}; P.offHits[group] = (P.offHits[group] || 0) + 1; return undefined; } return original.apply(this, args); };
   };
   offWrap(GPUQueue.prototype, 'writeBuffer', 'uploads');
   offWrap(GPUQueue.prototype, 'writeTexture', 'uploads');
@@ -466,6 +466,7 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     if (typeof original !== 'function') continue;
     GPUDevice.prototype[name] = function (...args) {
       if (!offOn('creates')) return original.apply(this, args);
+      P.offHits = P.offHits || {}; P.offHits.creates = (P.offHits.creates || 0) + 1;
       let key;
       try { key = name + ':' + JSON.stringify(args[0]); } catch (error) { return original.apply(this, args); }
       if (!reuseCache.has(key)) reuseCache.set(key, original.apply(this, args));
@@ -667,6 +668,7 @@ await page.addInitScript(() => {
   wrap(globalThis.ImageBitmapRenderingContext && ImageBitmapRenderingContext.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
   wrap(globalThis.OffscreenCanvas && OffscreenCanvas.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
   wrap(globalThis.ImageBitmap && ImageBitmap.prototype, 'close', 'close');
+  if (('__OFF__').split(',').includes('noframe')) window.requestAnimationFrame = () => 0;
   setInterval(() => { if (window.__pageCounts) window.__pageCounts(JSON.stringify({ t: Date.now(), frame: location.pathname.slice(0, 40), counts: { ...counts } })); }, 1000);
 });
 await page.goto(TARGET, { waitUntil: 'commit', timeout: 120000 }).catch((e) => consoleLines.push('NAV ' + String(e.message).slice(0, 200)));
