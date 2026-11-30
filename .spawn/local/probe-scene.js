@@ -544,6 +544,8 @@ await context.route(/\.m?js(\?|$)/, async (route) => {
   routeHits.push(hit);
   return route.continue();
 });
+const PARKED_FROM = 'if(H.kind==="parked"&&i===j)return;if(r.kind==="frame-bitmap"){';
+const PARKED_TO = 'if(H.kind==="parked"&&i===j){if(r.kind==="frame-bitmap"){r.bitmap?.close?.();B({kind:"frame-bitmap-consumed",frameId:r.frameId,painted:!1},i)}return}if(r.kind==="frame-bitmap"){';
 await context.route(/6d66a223-/, async (route) => {
   const response = await route.fetch();
   const src = await response.text();
@@ -552,7 +554,9 @@ await context.route(/6d66a223-/, async (route) => {
   if (src.split(needle).length !== 2) return route.fulfill({ response, body: src });
   const show = (x) => (x === null ? 'null' : typeof x === 'object' ? JSON.stringify(x).slice(0, 80) : String(x));
   const wrapper = 'function vq(...a){const out=vq0(...a);try{new BroadcastChannel("spawn-probe").postMessage({kind:"vq-call",variant:"' + id + '",args:a.map(' + show.toString() + ').slice(0,7),out:out});}catch(_){}return out;}function vq0(e,t,r=rq,i=!1,n=!1,l=null,s=!1){';
-  return route.fulfill({ response, body: src.replace(needle, wrapper) });
+  let body = src.replace(needle, wrapper);
+  if (process.env.PARKED_FIX === '1') body = body.replace(PARKED_FROM, PARKED_TO);
+  return route.fulfill({ response, body });
 });
 await context.route(/\.m?js(\?|$)/, async (route) => {
   const req = route.request();
