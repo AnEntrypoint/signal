@@ -656,6 +656,10 @@ await context.route(/\.m?js(\?|$)/, async (route) => {
 });
 const PARKED_FROM = 'if(H.kind==="parked"&&i===j)return;if(r.kind==="frame-bitmap"){';
 const PARKED_TO = 'if(H.kind==="parked"&&i===j){if(r.kind==="frame-bitmap"){r.bitmap?.close?.();B({kind:"frame-bitmap-consumed",frameId:r.frameId,painted:!1},i)}return}if(r.kind==="frame-bitmap"){';
+const OFF_VALUE = '__OFF__';
+const OFF_TOKEN = '__' + 'OFF__';
+const WORKER_PATCH = '/workspace/signal/world/signal-stage/.spawn/local/worker-probe.js';
+await context.route(/__probe_worker_patch\.js/, async (route) => route.fulfill({ body: fs.readFileSync(WORKER_PATCH, 'utf8').split(OFF_TOKEN).join(OFF_VALUE), contentType: 'text/javascript' }));
 await context.route(/6d66a223-/, async (route) => {
   const response = await route.fetch();
   const src = await response.text();
@@ -717,6 +721,16 @@ await page.addInitScript(() => {
   wrap(globalThis.ImageBitmapRenderingContext && ImageBitmapRenderingContext.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
   wrap(globalThis.OffscreenCanvas && OffscreenCanvas.prototype, 'transferFromImageBitmap', 'transferFromImageBitmap');
   wrap(globalThis.ImageBitmap && ImageBitmap.prototype, 'close', 'close');
+  const NativeWorker = window.Worker;
+  const patchUrl = new URL('/__probe_worker_patch.js', location.origin).href;
+  window.Worker = function (url, options) {
+    const resolved = new URL(String(url), location.href).href;
+    const isModule = Boolean(options && options.type === 'module');
+    const body = isModule ? 'import "' + patchUrl + '";\nimport "' + resolved + '";' : 'importScripts("' + patchUrl + '");\nimportScripts("' + resolved + '");';
+    const blobUrl = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }));
+    return new NativeWorker(blobUrl, options);
+  };
+  window.Worker.prototype = NativeWorker.prototype;
   if (('__OFF__').split(',').includes('noframe')) window.requestAnimationFrame = () => 0;
   setInterval(() => { if (window.__pageCounts) window.__pageCounts(JSON.stringify({ t: Date.now(), frame: location.pathname.slice(0, 40), counts: { ...counts } })); }, 1000);
 });

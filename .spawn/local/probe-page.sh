@@ -9,6 +9,7 @@ STAGE=$WORLD/.spawn/local/.probe-stage-$(basename "$OUT")
 mkdir -p "$OUT" "$STAGE"
 cd "$WORLD"
 if [ "$MODE" = serve ]; then
+  if curl -sf http://127.0.0.1:4173/__health > /dev/null 2>&1; then echo "probe rc=1 session=0 out=$OUT port_busy_4173"; exit 1; fi
   SNAPSHOT_ROOT=/workspace/signal PORT=4173 HOST=127.0.0.1 setsid nohup node .spawn/local/serve-local.mjs > "$OUT/server.out" 2>&1 < /dev/null &
   echo $! > "$OUT/server.pid"
   for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/__health > /dev/null && break; sleep 0.5; done
