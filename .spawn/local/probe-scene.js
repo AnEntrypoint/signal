@@ -680,6 +680,8 @@ await context.route(/\.m?js(\?|$)/, async (route) => {
   return route.fallback();
 });
 if (TARGET.startsWith('http://127.0.0.1')) await context.route((u) => new URL(u).pathname === '/ready-plate', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+const requests = [];
+context.on('request', (r) => { if (requests.length < 3000) requests.push(r.method() + ' ' + r.resourceType() + ' ' + r.url().slice(0, 220)); });
 context.on('requestfailed', (r) => { if (failures.length < 300) failures.push(r.method() + ' ' + r.failure().errorText + ' ' + r.url().slice(0, 200)); });
 context.on('response', (res) => { if (res.status() >= 400 && responses.length < 300) responses.push(res.status() + ' ' + res.request().method() + ' ' + res.url().slice(0, 200)); });
 const events = [];
@@ -880,6 +882,7 @@ after.env = await capped((sessionFrame || page).evaluate(async () => {
 after.scene = sceneMid;
 await page.screenshot({ path: OUT + '/after.png' }).catch(() => {});
 fs.writeFileSync(OUT + '/routes.json', JSON.stringify(routeHits, null, 1));
+fs.writeFileSync(OUT + '/requests.json', JSON.stringify({ requests, failures, responses }, null, 1));
 fs.writeFileSync(OUT + '/scene.json', JSON.stringify({ before, after, memTrace, crashLog, closes: handles.map((h) => ({ url: h.url, openedMs: h.openedMs, closedMs: h.closedMs, closedAt: h.closedAt || null })), failures, responses, events }, null, 1));
 fs.writeFileSync(OUT + '/console.txt', consoleLines.join('\n') + '\n');
 console.log(JSON.stringify({ html: after.html, workers: after.workers.length, scene: after.scene.map((s) => ({ url: s.url.slice(0, 60), keys: s.scene && typeof s.scene === 'object' ? Object.keys(s.scene) : String(s.scene) })), closed: handles.filter((h) => h.closedMs !== null).length }));
