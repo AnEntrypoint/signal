@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
-const [port, url, outJson, seconds] = process.argv.slice(2);
-const allowed = (u) => u.startsWith('http://127.0.0.1:4190/') || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('about:');
+const [port, url, outJson, seconds, origin] = process.argv.slice(2);
+const siteOrigin = origin || 'http://127.0.0.1:4190';
+const allowed = (u) => u.startsWith(siteOrigin + '/') || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('about:');
 const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
 const page = targets.find((t) => t.type === 'page');
 if (!page) { console.log('STAGE no-page'); process.exit(1); }
@@ -33,7 +34,7 @@ await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, Number(seconds) * 1000));
 const state = await send('Runtime.evaluate', { expression: "JSON.stringify({shown: document.documentElement.classList.contains('spawn-world-shown'), stood: document.documentElement.hasAttribute('data-spawn-stood'), alert: (function(){ var n=[...document.querySelectorAll('[role=alert]')].filter(function(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}); return n.length?n.map(function(e){return e.innerText.slice(0,120);}):null; })(), kernel: (window.__spawnLastKernelLoadingState || {}).phase || null, eye: (window.__spawnLastKernelLoadingState || {}).eye || null})", returnByValue: true });
-const page200 = requests.filter((r) => r.url.startsWith('http://127.0.0.1:4190/')).length;
+const page200 = requests.filter((r) => r.url.startsWith(siteOrigin + '/')).length;
 const outside = requests.filter((r) => !allowed(r.url));
 writeFileSync(outJson, JSON.stringify({ websockets: wsCreated.length, websocketUrls: wsCreated.slice(0, 20), requests: requests.length, requestsLocal: page200, requestsOutside: outside.slice(0, 50), blockedCount: blocked.length, blocked: blocked.slice(0, 50), failedCount: failed.length, failed: failed.slice(0, 50), state: state.result && state.result.result && state.result.result.value }, null, 1));
 console.log('STAGE written ' + outJson + ' requests=' + requests.length + ' blocked=' + blocked.length + ' failed=' + failed.length);
