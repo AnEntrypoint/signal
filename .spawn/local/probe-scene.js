@@ -473,6 +473,19 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
       return reuseCache.get(key);
     };
   }
+  globalThis.__wasmMems = [];
+  const collectWasmMemories = (instance) => { if (!instance || !instance.exports) return; for (const value of Object.values(instance.exports)) if (value instanceof WebAssembly.Memory) globalThis.__wasmMems.push(value); };
+  const wasmMemoryCtor = WebAssembly.Memory;
+  WebAssembly.Memory = function (...args) { const memory = new wasmMemoryCtor(...args); globalThis.__wasmMems.push(memory); return memory; };
+  WebAssembly.Memory.prototype = wasmMemoryCtor.prototype;
+  for (const name of ['instantiate', 'instantiateStreaming']) {
+    const original = WebAssembly[name];
+    if (typeof original !== 'function') continue;
+    WebAssembly[name] = async function (...args) { const result = await original.apply(this, args); collectWasmMemories(result && result.instance ? result.instance : result); return result; };
+  }
+  const wasmInstanceCtor = WebAssembly.Instance;
+  WebAssembly.Instance = function (module, imports) { const instance = new wasmInstanceCtor(module, imports); collectWasmMemories(instance); return instance; };
+  WebAssembly.Instance.prototype = wasmInstanceCtor.prototype;
   const BACKPRESSURE = __BACKPRESSURE__ === 1;
   let inFlight = 0;
   const submitCounted = GPUQueue.prototype.submit;

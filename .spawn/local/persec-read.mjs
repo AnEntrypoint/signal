@@ -25,7 +25,7 @@ for (const p of targets.filter((x) => x.type === 'page' || x.type === 'iframe'))
   if (att.result) await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, att.result.sessionId);
 }
 await new Promise((resolve) => setTimeout(resolve, 1000));
-const expression = '(() => { const p = self.__probe; return JSON.stringify({ perSec: p ? p.perSec || [] : null, createImageBitmap: p ? p.createImageBitmap : null }); })()';
+const expression = '(() => { const p = self.__probe; const mems = globalThis.__wasmMems || []; return JSON.stringify({ perSec: p ? p.perSec || [] : null, offHits: p ? p.offHits || null : null, msgKinds: p ? p.msgKinds || null : null, wasmBytes: mems.reduce((a, m) => a + m.buffer.byteLength, 0), wasmCount: mems.length }); })()';
 const rows = [];
 for (const w of workers) {
   const ev = await send('Runtime.evaluate', { expression, returnByValue: true }, w.sessionId);
