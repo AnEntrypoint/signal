@@ -18,15 +18,8 @@
       this.onclose = null;
       trace('websocket-stub', { url: this.url.slice(0, 160) });
       if (/session\/attach|body-lane/.test(this.url)) {
-        setTimeout(() => {
-          this.readyState = StubWebSocket.CLOSED;
-          const error = new Event('error');
-          this.dispatchEvent(error);
-          if (this.onerror) this.onerror(error);
-          const close = new CloseEvent('close', { code: 1006, wasClean: false });
-          this.dispatchEvent(close);
-          if (this.onclose) this.onclose(close);
-        }, 0);
+        const open = new Event('open');
+        setTimeout(() => { this.readyState = StubWebSocket.OPEN; this.dispatchEvent(open); if (this.onopen) this.onopen(open); }, 0);
       }
     }
     send() {}
@@ -54,5 +47,14 @@
   const rafNative = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback) => { frameCount += 1; return rafNative(callback); };
   setInterval(() => { if (frameCount > 0) trace('frames', { perSec: frameCount }); frameCount = 0; }, 1000);
+  const NativeWorkerProbe = window.Worker;
+  const probePatchUrl = new URL('/signal/worker-probe.js', location.origin).href;
+  window.Worker = function (url, options) {
+    const resolvedProbe = new URL(String(url), location.href).href;
+    const isModuleProbe = Boolean(options && options.type === 'module');
+    const probeBody = isModuleProbe ? 'import "' + probePatchUrl + '";\nimport "' + resolvedProbe + '";' : 'importScripts("' + probePatchUrl + '");\nimportScripts("' + resolvedProbe + '");';
+    return new NativeWorkerProbe(URL.createObjectURL(new Blob([probeBody], { type: 'text/javascript' })), options);
+  };
+  window.Worker.prototype = NativeWorkerProbe.prototype;
   trace('stub-installed', { href: location.href.slice(0, 160) });
 })();

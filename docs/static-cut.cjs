@@ -6,6 +6,7 @@ const patched = mode !== 'control';
 fs.rmSync(overlayRoot, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
 fs.copyFileSync(path.join(path.dirname(process.argv[1]), 'ws-stub.js'), path.join(target, 'ws-stub.js'));
+fs.writeFileSync(path.join(target, 'worker-probe.js'), fs.readFileSync(path.join(path.dirname(process.argv[1]), 'worker-probe.js'), 'utf8').split('__' + 'OFF__').join('none'));
 const tag = '<script src="/signal/ws-stub.js"></script>';
 const watchdog = [
   { name: /^2e743592-.*\.mjs$/, edits: [
