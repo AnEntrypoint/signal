@@ -415,12 +415,17 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     const rows = (P.perSec ||= []);
     let row = rows[rows.length - 1];
     if (!row || row.t !== t) { row = { t, transfer: 0, close: 0 }; rows.push(row); if (rows.length > 90) rows.shift(); }
-    row[kind] += 1;
+    row[kind] = (row[kind] || 0) + 1;
   };
   const transferToBitmap = OffscreenCanvas.prototype.transferToImageBitmap;
   OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); return transferToBitmap.apply(this, args); };
   const closeBitmap = ImageBitmap.prototype.close;
   ImageBitmap.prototype.close = function (...args) { countPerSecond('close'); return closeBitmap.apply(this, args); };
+  for (const [proto, name, key] of [[GPUDevice.prototype, 'createTexture', 'createTexture'], [GPUDevice.prototype, 'createBindGroup', 'createBindGroup'], [GPUDevice.prototype, 'importExternalTexture', 'importExternalTexture'], [GPUQueue.prototype, 'submit', 'submit'], [GPUQueue.prototype, 'copyExternalImageToTexture', 'copyExternal']]) {
+    const original = proto && proto[name];
+    if (typeof original !== 'function') continue;
+    proto[name] = function (...args) { countPerSecond(key); return original.apply(this, args); };
+  }
 };
 const probeInit = (cfg) => {
   const keep = cfg.keep;
