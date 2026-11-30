@@ -17,6 +17,10 @@
       this.onerror = null;
       this.onclose = null;
       trace('websocket-stub', { url: this.url.slice(0, 160) });
+      if (/session\/attach|body-lane/.test(this.url)) {
+        const open = new Event('open');
+        setTimeout(() => { this.readyState = StubWebSocket.OPEN; this.dispatchEvent(open); if (this.onopen) this.onopen(open); }, 0);
+      }
     }
     send() {}
     close() {}
