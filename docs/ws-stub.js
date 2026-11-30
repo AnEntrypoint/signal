@@ -18,8 +18,15 @@
       this.onclose = null;
       trace('websocket-stub', { url: this.url.slice(0, 160) });
       if (/session\/attach|body-lane/.test(this.url)) {
-        const open = new Event('open');
-        setTimeout(() => { this.readyState = StubWebSocket.OPEN; this.dispatchEvent(open); if (this.onopen) this.onopen(open); }, 0);
+        setTimeout(() => {
+          this.readyState = StubWebSocket.CLOSED;
+          const error = new Event('error');
+          this.dispatchEvent(error);
+          if (this.onerror) this.onerror(error);
+          const close = new CloseEvent('close', { code: 1006, wasClean: false });
+          this.dispatchEvent(close);
+          if (this.onclose) this.onclose(close);
+        }, 0);
       }
     }
     send() {}
