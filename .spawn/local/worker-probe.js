@@ -17,6 +17,10 @@ const siteBytes = (api, bytes) => {
   const sec = Math.floor(Date.now() / 1000);
   s.bytes += bytes;
   s.perSec[sec] = (s.perSec[sec] || 0) + bytes;
+  s.callsPerSec = s.callsPerSec || {};
+  s.callsPerSec[sec] = (s.callsPerSec[sec] || 0) + 1;
+  const callKeys = Object.keys(s.callsPerSec);
+  if (callKeys.length > 40) delete s.callsPerSec[callKeys[0]];
   const keys = Object.keys(s.perSec);
   if (keys.length > 40) delete s.perSec[keys[0]];
 };

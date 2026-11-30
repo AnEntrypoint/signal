@@ -733,6 +733,7 @@ await page.addInitScript(() => {
     return new NativeWorker(blobUrl, options);
   };
   window.Worker.prototype = NativeWorker.prototype;
+  { let frameCount = 0; const rafNative = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (callback) => { frameCount += 1; return rafNative(callback); }; setInterval(() => { if (frameCount > 0) console.log('TRACE frames {"perSec":' + frameCount + '}'); frameCount = 0; }, 1000); }
   if (('__OFF__').split(',').includes('noframe')) window.requestAnimationFrame = () => 0;
   setInterval(() => { if (window.__pageCounts) window.__pageCounts(JSON.stringify({ t: Date.now(), frame: location.pathname.slice(0, 40), counts: { ...counts } })); }, 1000);
 });
