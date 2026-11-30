@@ -1,3 +1,32 @@
+(function () {
+  class StubWebSocket {
+    constructor(url) {
+      this.url = String(url || '');
+      this.readyState = 0;
+      this.protocol = '';
+      this.extensions = '';
+      this.bufferedAmount = 0;
+      this.binaryType = 'blob';
+      this.onopen = null;
+      this.onmessage = null;
+      this.onerror = null;
+      this.onclose = null;
+      if (/session\/attach|body-lane/.test(this.url)) {
+        setTimeout(() => { this.readyState = 1; const open = { type: 'open' }; if (this.onopen) this.onopen(open); }, 0);
+      }
+    }
+    addEventListener() {}
+    removeEventListener() {}
+    dispatchEvent() { return true; }
+    send() {}
+    close() { this.readyState = 3; }
+  }
+  StubWebSocket.CONNECTING = 0;
+  StubWebSocket.OPEN = 1;
+  StubWebSocket.CLOSING = 2;
+  StubWebSocket.CLOSED = 3;
+  self.WebSocket = StubWebSocket;
+})();
 const P = (self.__probe = Object.assign(self.__probe || {}, {}));
 P.sites = P.sites || {};
 P.offHits = P.offHits || {};
