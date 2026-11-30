@@ -486,6 +486,42 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
   const wasmInstanceCtor = WebAssembly.Instance;
   WebAssembly.Instance = function (module, imports) { const instance = new wasmInstanceCtor(module, imports); collectWasmMemories(instance); return instance; };
   WebAssembly.Instance.prototype = wasmInstanceCtor.prototype;
+  Error.stackTraceLimit = 8;
+  P.sites = P.sites || {};
+  const siteRecord = (api) => {
+    const stack = String(new Error().stack || '').split('\n');
+    const key = api + ' @ ' + stack.slice(4, 7).map((l) => l.trim()).join(' < ').slice(0, 300);
+    let s = P.sites[key];
+    if (!s) { s = P.sites[key] = { calls: 0, bytes: 0, stack: stack.slice(0, 9).map((l) => l.trim()).join(' | ').slice(0, 900), perSec: {} }; }
+    s.calls += 1;
+    return s;
+  };
+  const siteBytes = (api, bytes) => {
+    const s = siteRecord(api);
+    const sec = Math.floor(Date.now() / 1000);
+    s.bytes += bytes;
+    s.perSec[sec] = (s.perSec[sec] || 0) + bytes;
+    const keys = Object.keys(s.perSec);
+    if (keys.length > 40) delete s.perSec[keys[0]];
+  };
+  const wrapSite = (proto, name, api, bytesOf) => {
+    const original = proto && proto[name];
+    if (typeof original !== 'function') return;
+    proto[name] = function (...args) { const result = original.apply(this, args); siteBytes(api, bytesOf(this, args, result)); return result; };
+  };
+  wrapSite(GPUDevice.prototype, 'createBuffer', 'createBuffer', (t, a) => (a[0] && a[0].size) || 0);
+  wrapSite(GPUQueue.prototype, 'writeBuffer', 'writeBuffer', (t, a) => (a[2] && a[2].byteLength) || 0);
+  wrapSite(GPUBuffer.prototype, 'mapAsync', 'mapAsync', (t) => t.size || 0);
+  wrapSite(GPUBuffer.prototype, 'getMappedRange', 'getMappedRange', (t, a, r) => (r && r.byteLength) || 0);
+  wrapSite(OffscreenCanvas.prototype, 'transferToImageBitmap', 'transferToImageBitmap', (t, a, r) => (r ? r.width * r.height * 4 : 0));
+  const basePostSite = self.postMessage;
+  self.postMessage = function (m, ...rest) {
+    const transfer = Array.isArray(rest[0]) ? rest[0] : [];
+    let bytes = 0;
+    for (const x of transfer) bytes += x.byteLength || (x.width && x.height ? x.width * x.height * 4 : 0);
+    siteBytes('postMessage:' + (m && m.kind ? m.kind : typeof m), bytes);
+    return basePostSite.call(this, m, ...rest);
+  };
   const BACKPRESSURE = __BACKPRESSURE__ === 1;
   let inFlight = 0;
   const submitCounted = GPUQueue.prototype.submit;
