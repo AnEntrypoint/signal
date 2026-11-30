@@ -418,7 +418,7 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     row[kind] = (row[kind] || 0) + 1;
   };
   const transferToBitmap = OffscreenCanvas.prototype.transferToImageBitmap;
-  OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); if (SKIP === 'bitmap') return null; return transferToBitmap.apply(this, args); };
+  OffscreenCanvas.prototype.transferToImageBitmap = function (...args) { countPerSecond('transfer'); if (SKIP === 'bitmap' || (BACKPRESSURE && inFlight > 2)) return null; return transferToBitmap.apply(this, args); };
   const closeBitmap = ImageBitmap.prototype.close;
   ImageBitmap.prototype.close = function (...args) { countPerSecond('close'); return closeBitmap.apply(this, args); };
   const SKIP = '__SKIP__';
@@ -443,6 +443,15 @@ self.postMessage = function (m, ...rest) { if (m && typeof m === "object") { con
     if (typeof original !== 'function') continue;
     proto[name] = function (...args) { countPerSecond(key); if (SKIP === skipStepOf[name]) return skipWrap[name](original, this, args); return original.apply(this, args); };
   }
+  const BACKPRESSURE = __BACKPRESSURE__ === 1;
+  let inFlight = 0;
+  const submitCounted = GPUQueue.prototype.submit;
+  GPUQueue.prototype.submit = function (...args) {
+    const result = submitCounted.apply(this, args);
+    inFlight += 1;
+    this.onSubmittedWorkDone().then(() => { inFlight -= 1; }, () => { inFlight -= 1; });
+    return result;
+  };
 };
 const probeInit = (cfg) => {
   const keep = cfg.keep;
