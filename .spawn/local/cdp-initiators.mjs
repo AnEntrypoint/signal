@@ -20,7 +20,6 @@ ws.onmessage = (event) => {
   }
   if (m.method === 'Network.requestWillBeSent') {
     const u = m.params.request.url;
-    if (!/\/session\/attach|world-store|__local|session\/world|mp3|\/mark\//.test(u)) return;
     reqs.set(m.params.requestId, { url: u.slice(0, 200), method: m.params.request.method, type: m.params.type || '', initiator: summarizeStack(m.params.initiator || {}), session: m.sessionId ? 'worker' : 'page', redirect: !!m.params.redirectResponse });
   }
   if (m.method === 'Network.loadingFailed') {
@@ -38,8 +37,13 @@ await send('Page.enable');
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, Number(seconds) * 1000));
 const result = { failed: failed.map((f) => ({ error: f.error, canceled: f.canceled, type: f.type, url: f.request ? f.request.url : '?', status: f.request ? f.request.status : null, session: f.request ? f.request.session : null, initiator: f.request ? f.request.initiator : null })), responses404: [...reqs.values()].filter((r) => r.status >= 400).map((r) => ({ url: r.url, status: r.status, session: r.session, initiator: r.initiator })) };
-result.summary = { failedTrue: result.failed.filter((f) => !(f.error === 'net::ERR_ABORTED' && f.url !== '?')).length + result.responses404.length, cancelledByPage: result.failed.filter((f) => f.error === 'net::ERR_ABORTED' && f.url !== '?').length, failedDetail: result.failed.filter((f) => !(f.error === 'net::ERR_ABORTED' && f.url !== '?')).map((f) => f.error + ' ' + f.url.slice(0, 80)), r4xx: result.responses404.length };
+const isDoor = (u) => /eac0cd3f-cc9c4bf3737878b0\.mjs/.test(u || '');
+const isBlob = (f) => f.error === 'net::ERR_FILE_NOT_FOUND' && String(f.url || '').startsWith('blob:');
+const all = result.failed.map((f) => ({ error: f.error, url: f.url, known: isDoor(f.url) ? 'door-eac0cd3f-grant-gated' : (isBlob(f) ? 'kernel-blob-revoked' : null), cancelled: f.error === 'net::ERR_ABORTED' && f.url !== '?' }));
+const doors = result.responses404.filter((f) => isDoor(f.url)).map((f) => ({ url: f.url, status: f.status, known: 'door-eac0cd3f-grant-gated' }));
+const unknownFailures = all.filter((f) => !f.known && !f.cancelled);
+result.summary = { unknownFailures: unknownFailures.length + result.responses404.filter((f) => !isDoor(f.url)).length, knownMisses: all.filter((f) => f.known).length + doors.length, cancelledByPage: all.filter((f) => f.cancelled).length, unknownDetail: unknownFailures.map((f) => f.error + ' ' + String(f.url).slice(0, 80)), knownDetail: [...new Set(all.filter((f) => f.known).map((f) => f.known))].concat(doors.length ? ['door-eac0cd3f-grant-gated x' + doors.length] : []) };
 writeFileSync(outJson, JSON.stringify(result, null, 1));
-console.log('STAGE written ' + outJson + ' failedTrue=' + result.summary.failedTrue + ' cancelledByPage=' + result.summary.cancelledByPage + ' 4xx=' + result.responses404.length);
+console.log('STAGE written ' + outJson + ' unknownFailures=' + result.summary.unknownFailures + ' knownMisses=' + result.summary.knownMisses + ' cancelledByPage=' + result.summary.cancelledByPage);
 ws.close();
 process.exit(0);
