@@ -12,9 +12,6 @@ const watchdog = [
     ['restandCacheBusted($){', 'restandCacheBusted($){return!1;'],
     ['escalateOrExhaust($,X,Y,z){', 'escalateOrExhaust($,X,Y,z){return;'],
   ] },
-  { name: /^world-store-values\.mjs$/, edits: [
-    ["export function replayFetch(url, init, hook) {\n", "export function replayFetch(url, init, hook) {\n  if (/\\/eac0cd3f-cc9c4bf3737878b0\\.mjs$/.test(new URL(String(url), HERE).pathname)) return Promise.resolve(new Response('', { status: 404 }));\n"],
-  ] },
 ];
 const applyEdits = (name, text) => {
   let out = text;
