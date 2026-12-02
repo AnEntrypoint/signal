@@ -1,4 +1,8 @@
 (function () {
+  const revokeNow = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = (url) => { setTimeout(() => revokeNow(url), 5000); };
+})();
+(function () {
   const trace = (kind, detail) => {
     try { console.log('TRACE ' + kind + ' ' + JSON.stringify(detail).slice(0, 700)); } catch (error) {}
   };
@@ -48,7 +52,7 @@
   window.requestAnimationFrame = (callback) => { frameCount += 1; return rafNative(callback); };
   setInterval(() => { if (frameCount > 0) trace('frames', { perSec: frameCount }); frameCount = 0; }, 1000);
   const NativeWorkerProbe = window.Worker;
-  const probePatchUrl = new URL('/signal/worker-probe.js', location.origin).href;
+  const probePatchUrl = new URL('/signal/worker-stub.js', location.origin).href;
   window.Worker = function (url, options) {
     const resolvedProbe = new URL(String(url), location.href).href;
     const isModuleProbe = Boolean(options && options.type === 'module');

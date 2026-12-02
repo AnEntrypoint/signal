@@ -38,6 +38,7 @@ function valueFrames(body) {
 }
 
 export function replayFetch(url, init, hook) {
+  if (/\/eac0cd3f-cc9c4bf3737878b0\.mjs$/.test(new URL(String(url), HERE).pathname)) return Promise.resolve(new Response('', { status: 404 }));
   const next = hook ?? fetch;
   if (typeof url !== 'string') return next(url, init);
   if (!init || String(init.method).toUpperCase() !== 'POST') {
