@@ -6,5 +6,5 @@
     return nativeFetch.call(this, input, init);
   };
   const revoke = URL.revokeObjectURL.bind(URL);
-  URL.revokeObjectURL = (url) => { setTimeout(() => revoke(url), 5000); };
+  URL.revokeObjectURL = (url) => { setTimeout(() => revoke(url), 5000 + Math.random() * 5000); };
 })();

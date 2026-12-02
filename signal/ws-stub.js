@@ -1,6 +1,6 @@
 (function () {
   const revokeNow = URL.revokeObjectURL.bind(URL);
-  URL.revokeObjectURL = (url) => { setTimeout(() => revokeNow(url), 5000); };
+  URL.revokeObjectURL = (url) => { setTimeout(() => revokeNow(url), 5000 + Math.random() * 5000); };
 })();
 (function () {
   const trace = (kind, detail) => {
