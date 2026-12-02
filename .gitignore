@@ -7,4 +7,4 @@ node_modules/
 .spawn/local/redchecks/.browser-witness.*/
 .spawn/local/redchecks/.gate.*/
 .spawn/local/redchecks/.red-leak.*
-.playwriter/
+.playwriter
