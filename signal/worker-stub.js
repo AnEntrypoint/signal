@@ -15,7 +15,7 @@
       if (/session\/attach|body-lane/.test(this.url)) {
         setTimeout(() => { this.readyState = 1; const open = new Event('open'); this.dispatchEvent(open); if (this.onopen) this.onopen(open); }, 0);
       } else {
-        setTimeout(() => { this.readyState = 3; const error = new Event('error'); this.dispatchEvent(error); if (this.onerror) this.onerror(error); const close = { type: 'close', code: 1006, reason: '', wasClean: false }; this.dispatchEvent(new Event('close')); if (this.onclose) this.onclose(close); }, 0);
+        setTimeout(() => { this.readyState = 3; const error = new Event('error'); this.dispatchEvent(error); if (this.onerror) this.onerror(error); const close = { type: 'close', code: 1006, reason: '', wasClean: false }; this.dispatchEvent(new Event('close')); if (this.onclose) this.onclose(close); }, 1500);
       }
     }
     send() {}
