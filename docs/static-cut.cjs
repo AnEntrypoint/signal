@@ -5,7 +5,7 @@ const patched = mode !== 'control';
 const here = path.dirname(process.argv[1]);
 const tag = '<script src="/signal/ws-stub.js"></script>';
 const grantAnchor = 'if(api.test(u))return Promise.reject(new TypeError("static build"));';
-const claimScript = '<script>(function(){var t=setInterval(function(){var s=window.__spawnKernelLoadingStateSaid;if(window.__spawnEarlyErrors&&s&&s.world==="shown"){clearInterval(t);window.__spawnEarlyErrors.claim();}},500);})();</script>';
+const claimScript = '<script>(function(){var t=setInterval(function(){var s=window.__spawnKernelLoadingStateSaid;if(window.__spawnEarlyErrors&&s&&s.phase&&s.phase!=="error"){clearInterval(t);window.__spawnEarlyErrors.claim();}},500);})();</script>';
 const grantAnswer = String.raw`if(/\/api\/session\/grant(\?|$)/.test(u)){var wid=(decodeURIComponent(location.pathname).match(/world:([0-9a-f]{32})/)||[])[1]||"";var b64=function(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};var claims=b64(JSON.stringify({sub:"static-local-visitor",cls:{class:"visitor"},scope:{kind:"session",world:wid},limits:{faculties:[]}}));return Promise.resolve(new Response(JSON.stringify({grantWire:"eyJhbGciOiJub25lIn0."+claims+".static",presentationWire:"",roomTokens:null}),{status:200,headers:{"content-type":"application/json"}}));}`;
 const watchdog = [
   { name: /^2e743592-.*\.mjs$/, edits: [
