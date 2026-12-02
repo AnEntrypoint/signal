@@ -35,7 +35,7 @@ const main = async () => {
   await send('Page.enable');
   const f = await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   if (f.error) throw new Error('Fetch.enable: ' + f.error);
-  const nav = await send('Page.navigate', { url });
+  const nav = await withTimeout(new Promise((resolve) => { const id = nextId++; pending.set(id, resolve); ws.send(JSON.stringify({ id, method: 'Page.navigate', params: { url } })); }), 60000, 'Page.navigate');
   if (nav.error) throw new Error('Page.navigate: ' + nav.error);
   await new Promise((r) => setTimeout(r, Number(seconds) * 1000));
   const st = await send('Runtime.evaluate', { expression: "JSON.stringify({shown: document.documentElement.classList.contains('spawn-world-shown'), stood: document.documentElement.hasAttribute('data-spawn-stood'), alert: (function(){ var n=[...document.querySelectorAll('[role=alert]')].filter(function(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}); return n.length?n.map(function(e){return e.innerText.slice(0,120);}):null; })(), kernel: (window.__spawnLastKernelLoadingState||{}).phase || null, eye: (window.__spawnLastKernelLoadingState||{}).eye || null})", returnByValue: true });
