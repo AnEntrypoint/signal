@@ -12,6 +12,9 @@ const watchdog = [
     ['restandCacheBusted($){', 'restandCacheBusted($){return!1;'],
     ['escalateOrExhaust($,X,Y,z){', 'escalateOrExhaust($,X,Y,z){return;'],
   ] },
+  { name: /^e89687aa-.*\.mjs$/, edits: [
+    ["dve(()=>$Lo(\"./\"+globalThis.__spawnBuilt.doors[\"eac0cd3f\"]).then(()=>import(\"./\"+globalThis.__spawnBuilt.doors[\"eac0cd3f\"])))", "dve(()=>Promise.resolve())"],
+  ] },
 ];
 const applyEdits = (name, text) => {
   let out = text;
