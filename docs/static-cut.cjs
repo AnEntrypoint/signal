@@ -12,6 +12,9 @@ const watchdog = [
     ['restandCacheBusted($){', 'restandCacheBusted($){return!1;'],
     ['escalateOrExhaust($,X,Y,z){', 'escalateOrExhaust($,X,Y,z){return;'],
   ] },
+  { name: /^world-store-values\.mjs$/, edits: [
+    ["export function replayFetch(url, init, hook) {\n", "export function replayFetch(url, init, hook) {\n  if (/\\/eac0cd3f-cc9c4bf3737878b0\\.mjs$/.test(new URL(String(url), HERE).pathname)) return Promise.resolve(new Response('', { status: 404 }));\n"],
+  ] },
 ];
 const applyEdits = (name, text) => {
   let out = text;
@@ -28,7 +31,7 @@ const applyEdits = (name, text) => {
 fs.rmSync(targetSignal, { recursive: true, force: true });
 fs.mkdirSync(targetSignal, { recursive: true });
 fs.copyFileSync(path.join(here, 'ws-stub.js'), path.join(targetSignal, 'ws-stub.js'));
-fs.writeFileSync(path.join(targetSignal, 'worker-probe.js'), fs.readFileSync(path.join(here, 'worker-probe.js'), 'utf8').split('__' + 'OFF__').join('none'));
+fs.copyFileSync(path.join(here, 'worker-stub.js'), path.join(targetSignal, 'worker-stub.js'));
 let copied = 0, patchedFiles = 0, htmlFiles = 0;
 const walk = (dir, rel) => {
   for (const name of fs.readdirSync(dir)) {
