@@ -6,6 +6,7 @@ const here = path.dirname(process.argv[1]);
 const tag = '<script src="/signal/ws-stub.js"></script>';
 const grantAnchor = 'if(api.test(u))return Promise.reject(new TypeError("static build"));';
 const claimScript = '<script>(function(){var t=setInterval(function(){var s=window.__spawnKernelLoadingStateSaid;if(window.__spawnEarlyErrors&&s&&s.phase&&s.phase!=="error"){clearInterval(t);window.__spawnEarlyErrors.claim();}},500);})();</script>';
+const watchdogScript = require('fs').readFileSync(path.join(here, 'start-watchdog.txt'), 'utf8').trim();
 const grantAnswer = String.raw`if(/\/api\/session\/grant(\?|$)/.test(u)){var wid=(decodeURIComponent(location.pathname).match(/world:([0-9a-f]{32})/)||[])[1]||"";var b64=function(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};var claims=b64(JSON.stringify({sub:"static-local-visitor",cls:{class:"visitor"},scope:{kind:"session",world:wid},limits:{faculties:[]}}));return Promise.resolve(new Response(JSON.stringify({grantWire:"eyJhbGciOiJub25lIn0."+claims+".static",presentationWire:"",roomTokens:null}),{status:200,headers:{"content-type":"application/json"}}));}`;
 const watchdog = [
   { name: /^2e743592-.*\.mjs$/, edits: [
@@ -50,7 +51,7 @@ const walk = (dir, rel) => {
       }
       if (patched) {
         const headCount = html.split('</head>').length - 1;
-        if (headCount === 1) html = html.replace('</head>', () => claimScript + '</head>');
+        if (headCount === 1) html = html.replace('</head>', () => claimScript + watchdogScript + '</head>');
         else if (headCount !== 0) throw new Error('static cut head anchor count ' + headCount + ' in ' + name);
       }
       fs.writeFileSync(to, /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + tag) : tag + html);
