@@ -42,7 +42,7 @@ const isBlob = (f) => f.error === 'net::ERR_FILE_NOT_FOUND' && String(f.url || '
 const all = result.failed.map((f) => ({ error: f.error, url: f.url, known: isDoor(f.url) ? 'door-eac0cd3f-grant-gated' : (isBlob(f) ? 'kernel-blob-revoked' : null), cancelled: f.error === 'net::ERR_ABORTED' && f.url !== '?' }));
 const doors = result.responses404.filter((f) => isDoor(f.url)).map((f) => ({ url: f.url, status: f.status, known: 'door-eac0cd3f-grant-gated' }));
 const unknownFailures = all.filter((f) => !f.known && !f.cancelled);
-result.summary = { unknownFailures: unknownFailures.length + result.responses404.filter((f) => !isDoor(f.url)).length, knownMisses: all.filter((f) => f.known).length + doors.length, cancelledByPage: all.filter((f) => f.cancelled).length, unknownDetail: unknownFailures.map((f) => f.error + ' ' + String(f.url).slice(0, 80)), knownDetail: [...new Set(all.filter((f) => f.known).map((f) => f.known))].concat(doors.length ? ['door-eac0cd3f-grant-gated x' + doors.length] : []) };
+result.summary = { unknownFailures: unknownFailures.length + result.responses404.filter((f) => !isDoor(f.url)).length, knownMisses: all.filter((f) => f.known).length + doors.length, cancelledByPage: all.filter((f) => f.cancelled).length, unknownDetail: unknownFailures.map((f) => f.error + ' ' + String(f.url)), knownDetail: [...new Set(all.filter((f) => f.known).map((f) => f.known))].concat(doors.length ? ['door-eac0cd3f-grant-gated x' + doors.length] : []) };
 writeFileSync(outJson, JSON.stringify(result, null, 1));
 console.log('STAGE written ' + outJson + ' unknownFailures=' + result.summary.unknownFailures + ' knownMisses=' + result.summary.knownMisses + ' cancelledByPage=' + result.summary.cancelledByPage);
 ws.close();
