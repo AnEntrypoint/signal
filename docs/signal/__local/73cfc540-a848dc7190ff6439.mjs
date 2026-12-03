@@ -9,7 +9,7 @@ class SpawnMixMeter extends AudioWorkletProcessor {
 constructor(options) {
 super();
 const shared = options && options.processorOptions ? options.processorOptions.shared : undefined;
-this.sequence = shared instanceof SharedArrayBuffer && shared.byteLength >= ${h8} ? new Int32Array(shared, 0, 1) : null;
+this.sequence = (typeof SharedArrayBuffer === "function" && shared instanceof SharedArrayBuffer) && shared.byteLength >= ${h8} ? new Int32Array(shared, 0, 1) : null;
 this.values = this.sequence === null ? null : new Float32Array(shared, ${L2}, ${z3});
 this.out = new Float32Array(${z3});
 this.posted = new Float32Array(${z3});
