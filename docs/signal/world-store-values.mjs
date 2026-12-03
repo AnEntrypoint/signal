@@ -42,6 +42,7 @@ export function replayFetch(url, init, hook) {
   if (typeof url !== 'string') return next(url, init);
   if (!init || String(init.method).toUpperCase() !== 'POST') {
     if (new URL(url, HERE).search === '?absent') return Promise.resolve(new Response('', { status: 404 }));
+    if (/\/eac0cd3f-cc9c4bf3737878b0\.mjs$/.test(new URL(url, HERE).pathname)) return Promise.resolve(new Response('', { status: 404 }));
     return next(url, init);
   }
   const route = routeOf(url);
