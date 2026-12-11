@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHOTS } from './data/shots.js';
 import { SCORE } from './data/score.js';
+import { createLids } from './scenes/seed-lids.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
@@ -13,6 +14,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setClearColor(0x000000, 1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+const lids = createLids();
+scene.add(lids.mesh);
 
 const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
 const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
@@ -82,6 +85,7 @@ function frame(now) {
     state.t = audioDriven() ? audio.currentTime : Math.min(SCORE.duration, state.t + dt);
     if (state.t >= SCORE.duration) pause();
   }
+  lids.update(state.t);
   placeCamera();
   renderer.render(scene, camera);
   updateHud();
