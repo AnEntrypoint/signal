@@ -1,0 +1,180 @@
+import * as THREE from 'three';
+import { SHOTS } from './data/shots.js';
+import { SCORE } from './data/score.js';
+
+const params = new URLSearchParams(location.search);
+const canvas = document.getElementById('stage');
+const hud = document.getElementById('hud');
+const audio = document.getElementById('track');
+if (params.get('track')) audio.src = params.get('track');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setClearColor(0x000000, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+
+const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
+const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
+const FRAME_MS = 1000 / 30;
+
+const audioDriven = () => audio.src !== '' && !audio.paused && audio.readyState >= 2;
+
+function sectionAt(t) {
+  for (const s of SCORE.sections) if (t >= s.from && t < s.to) return s.name;
+  return SCORE.sections[SCORE.sections.length - 1].name;
+}
+
+function shotAt(t) {
+  let a = SHOTS[0], b = SHOTS[SHOTS.length - 1];
+  for (let i = 0; i < SHOTS.length - 1; i++) {
+    if (t >= SHOTS[i].t && t < SHOTS[i + 1].t) { a = SHOTS[i]; b = SHOTS[i + 1]; break; }
+  }
+  const span = b.t - a.t || 1;
+  const k = Math.min(1, Math.max(0, (t - a.t) / span));
+  const s = k * k * (3 - 2 * k);
+  const mix = (x, y) => x + (y - x) * s;
+  return {
+    eye: a.eye.map((v, i) => mix(v, b.eye[i])),
+    aim: a.aim.map((v, i) => mix(v, b.aim[i])),
+    fov: mix(a.fov, b.fov),
+    roll: mix(a.roll, b.roll),
+  };
+}
+
+function placeCamera() {
+  if (state.playing || state.t > 0) {
+    const shot = shotAt(state.t);
+    camera.fov = shot.fov;
+    camera.position.set(...shot.eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(...shot.aim);
+    camera.rotateZ(THREE.MathUtils.degToRad(shot.roll));
+  } else {
+    camera.fov = free.fov;
+    camera.position.copy(free.eye);
+    camera.rotation.set(free.pitch, free.yaw, 0, 'YXZ');
+  }
+  camera.updateProjectionMatrix();
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  state.dirty = true;
+  kick();
+}
+
+function updateHud() {
+  const sec = state.t.toFixed(2);
+  hud.textContent = (state.playing ? 'playing' : 'paused') + '  ' + sec + ' / ' + SCORE.duration + '  ' + sectionAt(state.t) + '\n[p] play/pause  [r] reset  [wasd] move (paused)  [drag] look  [wheel] zoom';
+}
+
+function frame(now) {
+  state.raf = 0;
+  if (document.hidden) return;
+  if (state.playing && now - state.lastFrame < FRAME_MS) { state.raf = requestAnimationFrame(frame); return; }
+  const dt = state.last ? Math.min(0.25, (now - state.last) / 1000) : 0;
+  state.last = now;
+  state.lastFrame = now;
+  if (state.playing) {
+    state.t = audioDriven() ? audio.currentTime : Math.min(SCORE.duration, state.t + dt);
+    if (state.t >= SCORE.duration) pause();
+  }
+  placeCamera();
+  renderer.render(scene, camera);
+  updateHud();
+  if (!document.documentElement.classList.contains('spawn-world-shown')) document.documentElement.classList.add('spawn-world-shown');
+  state.dirty = false;
+  state.frames += 1;
+  if (state.playing) state.raf = requestAnimationFrame(frame);
+}
+
+function kick() {
+  if (state.raf || document.hidden) return;
+  if (!state.playing && !state.dirty) return;
+  state.raf = requestAnimationFrame(frame);
+}
+
+function play() {
+  if (state.playing) return;
+  state.playing = true;
+  if (audio.src) audio.play().catch(() => {});
+  state.last = 0;
+  state.dirty = true;
+  kick();
+}
+
+function pause() {
+  if (!state.playing) return;
+  state.playing = false;
+  audio.pause();
+  const shot = shotAt(state.t);
+  free.eye.set(...shot.eye);
+  free.fov = shot.fov;
+  free.yaw = 0;
+  free.pitch = 0;
+  state.dirty = true;
+  kick();
+}
+
+function reset() {
+  state.t = 0;
+  audio.currentTime = 0;
+  state.dirty = true;
+  kick();
+}
+
+addEventListener('keydown', (e) => {
+  if (e.repeat && e.key !== 'w' && e.key !== 'a' && e.key !== 's' && e.key !== 'd') return;
+  const k = e.key.toLowerCase();
+  if (k === 'p') { state.playing ? pause() : play(); return; }
+  if (k === 'r') { reset(); return; }
+  if (!state.playing) {
+    const step = 1.5;
+    const fwd = new THREE.Vector3(-Math.sin(free.yaw), 0, -Math.cos(free.yaw));
+    const right = new THREE.Vector3(Math.cos(free.yaw), 0, -Math.sin(free.yaw));
+    if (k === 'w') free.eye.addScaledVector(fwd, step);
+    if (k === 's') free.eye.addScaledVector(fwd, -step);
+    if (k === 'a') free.eye.addScaledVector(right, -step);
+    if (k === 'd') free.eye.addScaledVector(right, step);
+    state.dirty = true;
+    kick();
+  }
+});
+
+canvas.addEventListener('pointerdown', (e) => { state.drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { state.drag = null; });
+addEventListener('pointermove', (e) => {
+  if (!state.drag || state.playing) return;
+  free.yaw -= (e.clientX - state.drag.x) * 0.004;
+  free.pitch = Math.max(-1.4, Math.min(1.4, free.pitch - (e.clientY - state.drag.y) * 0.004));
+  state.drag = { x: e.clientX, y: e.clientY };
+  state.dirty = true;
+  kick();
+});
+addEventListener('wheel', (e) => {
+  if (state.playing) return;
+  free.fov = Math.max(15, Math.min(90, free.fov + e.deltaY * 0.02));
+  state.dirty = true;
+  kick();
+}, { passive: true });
+addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state.raf) cancelAnimationFrame(state.raf);
+    state.raf = 0;
+    if (state.playing) { state.resumeOnShow = true; audio.pause(); }
+    state.last = 0;
+  } else {
+    if (state.resumeOnShow) { state.resumeOnShow = false; if (audio.src) audio.play().catch(() => {}); }
+    state.dirty = true;
+    kick();
+  }
+});
+
+resize();
+state.dirty = true;
+kick();
+window.__signal = { play, pause, reset, state, get t() { return state.t; } };
