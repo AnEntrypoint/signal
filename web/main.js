@@ -27,7 +27,7 @@ const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: 'low-power' });
-const maxRatio = Math.min(devicePixelRatio, 1.5);
+const maxRatio = Math.min(devicePixelRatio, parseFloat(params.get('dpr')) || 1.5);
 let quality = maxRatio;
 renderer.setPixelRatio(quality);
 renderer.setClearColor(0x000000, 1);
