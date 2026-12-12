@@ -106,6 +106,11 @@ function raysAndLanterns() {
   return g;
 }
 
+function fillAmount(sec) {
+  const t = Math.min(1, Math.max(0, (sec - 93.35) / 0.6));
+  return t * t * (3 - 2 * t) * (sec < 96.35 ? 1 : 0);
+}
+
 export function createIdol() {
   const group = new THREE.Group();
   group.position.copy(CENTRE);
@@ -138,6 +143,7 @@ export function createIdol() {
         u.uSec.value = sec;
         u.uBar.value = barOf(sec);
         f.mesh.rotation.z = f.dir * f.rate * (sec - 80);
+        f.mesh.position.z = (f.index - 4) * 2.3 * fillAmount(sec);
         const reveal = Math.min(1, Math.max(0, (sec - 82.35) / 4 - f.index * 0.03));
         const count = Math.floor(f.total * reveal) - (Math.floor(f.total * reveal) % 2);
         f.mesh.geometry.setDrawRange(0, count);
