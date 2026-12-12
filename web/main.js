@@ -9,6 +9,7 @@ import { createBeads } from './scenes/pulse-beads.js';
 import { createKnot } from './scenes/pulse-knot.js';
 import { createStalks } from './scenes/bloom-stalks.js';
 import { createOrbs } from './scenes/bloom-orbs.js';
+import { createSerpents } from './scenes/bloom-serpents.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
@@ -37,6 +38,8 @@ const stalks = createStalks();
 scene.add(stalks.mesh);
 const orbs = createOrbs();
 scene.add(orbs.mesh);
+const serpents = createSerpents();
+scene.add(serpents.mesh);
 
 const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
 const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
@@ -114,6 +117,7 @@ function frame(now) {
   knot.update(state.t);
   stalks.update(state.t);
   orbs.update(state.t);
+  serpents.update(state.t);
   placeCamera();
   renderer.render(scene, camera);
   updateHud();
