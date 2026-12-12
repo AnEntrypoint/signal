@@ -193,6 +193,23 @@ function stripeTexture() {
   return t;
 }
 
+function teethMesh() {
+  const N = 80;
+  const inst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.45, 1.4, 6), new THREE.MeshBasicMaterial({ color: 0xffb300 }), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+  const up = new THREE.Vector3(0, 1, 0), inward = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const a = i * 2.39;
+    p.set(Math.cos(a) * 5.6, AXIS_Y + Math.sin(a) * 5.6, Z1 + 4 + i * 3.7);
+    inward.set(-Math.cos(a), -Math.sin(a), 0);
+    q.setFromUnitVectors(up, inward);
+    m.compose(p, q, s);
+    inst.setMatrixAt(i, m);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  return inst;
+}
+
 function domeMesh() {
   const N = 12;
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff1a55 }), N);
@@ -258,7 +275,8 @@ export function createTunnel() {
   const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ map: stripeTexture() }));
   knot.position.set(0, AXIS_Y, -320);
   const domes = domeMesh();
-  group.add(dust.mesh, ribs, knot, domes);
+  const teeth = teethMesh();
+  group.add(dust.mesh, ribs, knot, domes, teeth);
   return {
     mesh: group,
     update(sec) {
@@ -272,6 +290,7 @@ export function createTunnel() {
       knot.rotation.z = (sec * TAU) / 60;
       dust.material.uniforms.uStreak.value = sec >= 60.35 && sec < 84.35 && dealt(1) ? 1 : 0;
       domes.visible = dealt(3);
+      teeth.visible = dealt(4);
       for (const L of layers) {
         const u = L.material.uniforms;
         u.uSec.value = sec;
