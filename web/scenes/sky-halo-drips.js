@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { barOf } from '../port/pulse-clock.js';
+import { pick } from '../port/seed.js';
 import { inLayer, fadeIn } from '../port/layers.js';
 
 const GROW_FRAG = `
 uniform float uGrow;
 uniform float uOn;
+uniform float uFlame;
 varying float vX;
 varying float vY;
 varying float vD;
@@ -19,6 +21,8 @@ void main() {
   float stem = step(-0.6, s) * step(s, Ld) * step(abs(vX - rx), 0.3);
   float head = step(length(vec2(vX - rx, s - Ld)) / 0.9, 1.0);
   vec3 col = mix(vec3(1.0, 0.3, 0.0), vec3(1.0, 0.72, 0.0), clamp(1.0 - s / max(Ld, 0.01), 0.0, 1.0));
+  vec3 flame = mix(vec3(1.0, 0.2, 0.0), vec3(1.0, 0.95, 0.6), head);
+  col = uFlame > 0.5 ? flame : col;
   gl_FragColor = vec4(col * (0.6 + 0.4 * head), max(stem, head) * uOn);
 }
 `;
@@ -49,7 +53,11 @@ void main() {
   float lines = step(bf, 0.06) + step(0.94, bf);
   float moire = step(fract(r / 0.5), 0.12);
   vec3 col = vec3(1.0, 0.45, 0.02) * 0.55;
-  float a = max(min(lines, 1.0), moire * 0.5) * inH;
+  float cells = 16.0;
+  float tc = fract(atan(vP.x, vP.y) / 6.2831853 * cells + uBar * 0.1) - 0.5;
+  float cw = r * 6.2831853 / cells;
+  float bead = step(length(vec2(tc * cw, (bf - 0.5) * 1.6)), 0.3) * inH;
+  float a = max(max(min(lines, 1.0), moire * 0.5) * inH, bead);
   gl_FragColor = vec4(col * a, a * uOn);
 }
 `;
@@ -84,7 +92,7 @@ export function createHaloDrips() {
   geometry.setAttribute('aDrip', new THREE.Float32BufferAttribute(drip, 1));
   const drips = new THREE.Mesh(
     geometry,
-    new THREE.ShaderMaterial({ uniforms: { uGrow: { value: 0 }, uOn: { value: 1 } }, vertexShader: DRIP_VERT, fragmentShader: GROW_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.ShaderMaterial({ uniforms: { uGrow: { value: 0 }, uOn: { value: 1 }, uFlame: { value: pick(67, 2) } }, vertexShader: DRIP_VERT, fragmentShader: GROW_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
   );
   group.add(drips);
 

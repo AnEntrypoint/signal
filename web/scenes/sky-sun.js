@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { breathJS, beatOf, barOf, liveJS, ss, rippleJS, TAU } from '../port/pulse-clock.js';
+import { pick } from '../port/seed.js';
 import { inLayer, fadeIn } from '../port/layers.js';
 
 const VERT = `
@@ -20,6 +21,7 @@ uniform float uShrink;
 uniform float uAsc;
 uniform float uPeak;
 uniform float uBreath;
+uniform float uSunCut;
 varying vec2 vP;
 const float PI_ = 3.14159265359;
 const float TAU_ = 6.28318530718;
@@ -105,7 +107,11 @@ void main() {
   float L = 0.6 + 0.4 * min(1.0, exp(-5.0 * fract(uBeat - r / 9.0)) * uLive + uPeak);
   col *= L;
   float solid = max(step(r, 10.1), tooth) * step(rRaw / uShrink, 13.1);
-  float holeC = min(1.0, coreB * inIris * fillB + tCore * inRow);
+  float cutA = coreB * inIris * fillB + tCore * inRow;
+  float cutB = inIris * step(mod(floor(bi) + floor(uBar / 2.0), 3.0), 0.5);
+  float wi = floor(tm / PI_ * 8.0);
+  float cutC = step(2.7, r) * step(r, 10.1) * step(abs(wi - mod(floor(uBar), 8.0)), 0.5);
+  float holeC = min(1.0, uSunCut < 0.5 ? cutA : (uSunCut < 1.5 ? cutB : cutC));
   if (holeC > 0.5) discard;
   gl_FragColor = vec4(col, max(solid, rim));
 }
@@ -115,7 +121,7 @@ export function createSun() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSec: { value: 0 }, uBar: { value: 0 }, uBeat: { value: 0 }, uLive: { value: 0 }, uU: { value: 0 },
-      uShrink: { value: 1 }, uAsc: { value: 0 }, uPeak: { value: 0 }, uBreath: { value: 0 },
+      uShrink: { value: 1 }, uAsc: { value: 0 }, uPeak: { value: 0 }, uBreath: { value: 0 }, uSunCut: { value: pick(64, 3) },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
