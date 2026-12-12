@@ -282,6 +282,18 @@ void main() {
   float inward = fract(r / 90.0 + uBar / 3.0);
   float bands = smoothstep(0.0, 0.04, inward) * smoothstep(0.14, 0.05, inward);
   body *= mix(1.0, bands * 0.85 + 0.12, uUnder);
+  float ov = mod(max(0.0, floor((uSec - 0.35) / 12.0)), 3.0);
+  float gg = step(ov, 0.5) * (1.0 - inBloom);
+  float lumG = min(body.x * 0.3 + body.y * 0.6 + body.z * 0.1, 1.0);
+  vec3 graphite = vec3(0.75, 0.82, 1.0) * (lumG * 0.1) + 0.004;
+  float teethG = fillF(max((f - (0.92 - abs(fract(u * NS) - 0.5) * 2.0 * 0.84)) * BW * 0.55, (0.08 - f) * BW), aa);
+  vec3 goldC = vec3(1.0, 0.62, 0.05) * teethG * (0.1 + 0.9 * L);
+  body = mix(body, graphite + goldC, gg);
+  float Rm = fract(uSec / 24.0) * 70.0 + 12.0 + cos(a * TAU_ * NS) * 5.0;
+  float dith = fract(sin(dot(p, vec2(91.7, 57.3))) * 43758.5);
+  float soft = step(dith * 0.9 + 0.05, 1.0 - smoothstep(2.0, 6.0, abs(r - Rm)));
+  float maskOn = step(1.5, ov) * (1.0 - step(2.5, ov)) * (1.0 - inBloom);
+  if (maskOn * soft > 0.5) discard;
   gl_FragColor = vec4(body * uEnd, 1.0);
 }
 `;
