@@ -36,6 +36,7 @@ export function startRoom({ room, relays, initial, onRemote, log = () => {} }) {
     }
     if (msg.k === 'state') {
       current = msg;
+      authored = true;
       onRemote(msg);
     }
   });
