@@ -7,6 +7,8 @@ import { createIris } from './scenes/pulse-iris.js';
 import { createPupil } from './scenes/pulse-pupil.js';
 import { createBeads } from './scenes/pulse-beads.js';
 import { createKnot } from './scenes/pulse-knot.js';
+import { createStalks } from './scenes/bloom-stalks.js';
+import { createOrbs } from './scenes/bloom-orbs.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
@@ -31,6 +33,10 @@ const beads = createBeads();
 scene.add(beads.mesh);
 const knot = createKnot();
 scene.add(knot.mesh);
+const stalks = createStalks();
+scene.add(stalks.mesh);
+const orbs = createOrbs();
+scene.add(orbs.mesh);
 
 const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
 const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
@@ -106,6 +112,8 @@ function frame(now) {
   pupil.update(state.t);
   beads.update(state.t);
   knot.update(state.t);
+  stalks.update(state.t);
+  orbs.update(state.t);
   placeCamera();
   renderer.render(scene, camera);
   updateHud();
