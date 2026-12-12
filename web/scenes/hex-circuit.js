@@ -4,29 +4,33 @@ import { barOf } from '../port/pulse-clock.js';
 
 const CENTRE = new THREE.Vector3(0, 15, -362);
 const LEN = [2.6, 1.9, 1.4, 1.0];
+const TOTAL = LEN.reduce((a, b) => a + b, 0);
 const R = 12;
 
 function circuitSegments() {
   const segs = [];
-  const grow = (p, ang, lv) => {
+  const depth = [];
+  const grow = (p, ang, lv, d0) => {
     const q = [p[0] + Math.cos(ang) * LEN[lv], p[1] + Math.sin(ang) * LEN[lv]];
     segs.push(p[0], p[1], 0, q[0], q[1], 0);
+    depth.push(d0 / TOTAL, d0 / TOTAL + LEN[lv] / TOTAL);
     if (lv === 3) return;
-    grow(q, ang + Math.PI / 3, lv + 1);
-    grow(q, ang - Math.PI / 3, lv + 1);
+    grow(q, ang + Math.PI / 3, lv + 1, d0 + LEN[lv]);
+    grow(q, ang - Math.PI / 3, lv + 1, d0 + LEN[lv]);
   };
   const hex = [];
   for (let k = 0; k < 6; k++) {
     const a = (k * Math.PI) / 3;
     const p = [Math.cos(a) * R, Math.sin(a) * R];
     hex.push(p);
-    grow(p, a, 0);
+    grow(p, a, 0, 0);
   }
   for (let k = 0; k < 6; k++) {
     const a = hex[k], b = hex[(k + 1) % 6];
     segs.push(a[0], a[1], 0, b[0], b[1], 0);
+    depth.push(-1, -1);
   }
-  return segs;
+  return { segs, depth };
 }
 
 const COPIES = [
@@ -36,7 +40,7 @@ const COPIES = [
 ];
 
 export function createCircuit() {
-  const segs = circuitSegments();
+  const { segs, depth } = circuitSegments();
   const total = segs.length / 3;
   const group = new THREE.Group();
   group.position.copy(CENTRE);
@@ -57,15 +61,19 @@ export function createCircuit() {
     mesh: group,
     update(sec) {
       group.visible = inLayer('chamber', sec);
+      const bar = barOf(sec);
+      const step = Math.floor(bar * 4);
       for (const c of copies) {
         c.mesh.rotation.z = sec * Math.PI * 2 * c.rate + c.index * 0.5236;
         const reveal = Math.min(1, Math.max(0, (sec - 84.35) / 4.5 - c.index * 0.2));
         const n = Math.floor(total * reveal);
         c.mesh.geometry.setDrawRange(0, n - (n % 2));
-        const step = Math.floor(barOf(sec) * 4);
         for (let v = 0; v < total; v++) {
-          const lit = (Math.floor(v / 2) + step) % 12 < 2;
-          const k = lit ? 1 : 0.3;
+          const seg = Math.floor(v / 2);
+          const chase = (seg + step) % 12 < 2;
+          const d = depth[v];
+          const front = d >= 0 && ((d * 2 - bar * 0.5) % 1 + 1) % 1 < 0.15;
+          const k = chase || front ? 1 : 0.3;
           c.colors[v * 3] = c.base.r * k;
           c.colors[v * 3 + 1] = c.base.g * k;
           c.colors[v * 3 + 2] = c.base.b * k;

@@ -82,16 +82,20 @@ function beadsFor(i) {
   const per = i + 2, bs = Math.min(0.1, r * 0.035);
   const inst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 9, 1, 0.55) }), 6 * per);
   const m = new THREE.Matrix4(), s = new THREE.Vector3(bs, bs, bs), q = new THREE.Quaternion();
+  const angs = new Float32Array(6 * per);
   let n = 0;
   for (let j = 0; j < 6; j++) {
     const a = mid.slice(j * 3, j * 3 + 3), b = mid.slice(((j + 1) % 6) * 3, ((j + 1) % 6) * 3 + 3);
     for (let k = 0; k < per; k++) {
       const u = (k + 0.5) / per;
-      m.compose(new THREE.Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z), q, s);
+      const bx = a[0] + (b[0] - a[0]) * u, by = a[1] + (b[1] - a[1]) * u;
+      angs[n] = Math.atan2(by, bx);
+      m.compose(new THREE.Vector3(bx, by, z), q, s);
       inst.setMatrixAt(n++, m);
     }
   }
   inst.instanceMatrix.needsUpdate = true;
+  inst.userData.angs = angs;
   return inst;
 }
 
@@ -157,7 +161,11 @@ export function createIdol() {
         f.mesh.position.z = (f.index - 4) * 2.3 * fillAmount(sec);
         if (f.beads) {
           const step = Math.floor(barOf(sec) * 2);
-          for (let n = 0; n < f.beads.count; n++) f.beads.setColorAt(n, (n + step) % 6 === 0 ? LIT : DIM);
+          const angs = f.beads.userData.angs, turn = f.dir * f.rate * (sec - 80);
+          for (let n = 0; n < f.beads.count; n++) {
+            const cross = Math.abs(Math.sin(3 * (angs[n] + turn))) > 0.97;
+            f.beads.setColorAt(n, (n + step) % 6 === 0 || cross ? LIT : DIM);
+          }
           f.beads.instanceColor.needsUpdate = true;
         }
         const reveal = Math.min(1, Math.max(0, (sec - 82.35) / 4 - f.index * 0.03));
