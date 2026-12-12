@@ -83,7 +83,7 @@ vec2 fold7(vec2 z) {
   float af = abs(mod(atan(z.y, z.x) + PI7 + TAU_, TAU_ / 7.0) - PI7);
   return rr * vec2(cos(af), sin(af));
 }
-vec3 hypF(vec2 p, vec3 A, vec3 B, vec3 H, float sec, float bar, float aa) {
+vec3 hypF(vec2 p, vec3 A, vec3 B, vec3 H, float sec, float bar, float aa, out float genO) {
   float PI7 = 0.44879895;
   float HQ = sqrt(0.25 - pow(sin(PI7), 2.0));
   float HD = 0.5 / HQ, HR = sin(PI7) / HQ;
@@ -117,6 +117,7 @@ vec3 hypF(vec2 p, vec3 A, vec3 B, vec3 H, float sec, float bar, float aa) {
   vec3 hyp = drift * lineF(dEdgeW, wgt, aa) * genLit
     + B * lineF(dSpoke, 0.03, aa) * 0.22
     + targetF(dHub, 0.9, H, A, aa) * genLit;
+  genO = gen;
   return hyp * rimFade * genOn;
 }
 float armLit(float bestN, float F, float k) {
@@ -277,7 +278,11 @@ void main() {
   body = body * grown + WHITE * rim;
   float inReset = step(96.35, uSec) * (1.0 - step(108.35, uSec));
   float outsideReset = step(uRf, r);
-  vec3 tiling = hypF(p, A, B, H, uSec, uBar, aa);
+  float genB = 0.0;
+  vec3 tiling = hypF(p, A, B, H, uSec, uBar, aa, genB);
+  float rsB = uSec - 96.35;
+  float beadKeep = (1.0 - smoothstep(genB * 0.75 + 0.75, genB * 0.75 + 3.5, rsB)) * smoothstep(-1.0, 0.0, rsB);
+  tiling += phyBody * beadKeep * 0.85;
   body = mix(body, tiling, outsideReset * inReset);
   float inward = fract(r / 90.0 + uBar / 3.0);
   float bands = smoothstep(0.0, 0.04, inward) * smoothstep(0.14, 0.05, inward);
