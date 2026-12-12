@@ -8,6 +8,17 @@ const SEED_O = pick(30, 6);
 const AXIS_Y = 15, RAD = 6, Z0 = -36, Z1 = -336, TAU = Math.PI * 2;
 const GATES = 50;
 
+const SIGHT_GLSL = `
+float sightLine(vec3 w, vec3 cam) {
+  float zc = clamp(cam.z, -336.0, -36.0);
+  float dz = w.z - cam.z;
+  float t = (zc - cam.z) / (abs(dz) < 0.001 ? -0.001 : dz);
+  vec2 hit = cam.xy + (w.xy - cam.xy) * t - vec2(0.0, 15.0);
+  return step(length(hit), 6.0);
+}
+`;
+
+
 function wallGeometry() {
   const N = 48, M = 40;
   const pos = [], dep = [], idx = [];
@@ -79,6 +90,7 @@ uniform float uPf;
 varying float vDepth;
 varying float vAng;
 varying float vMir;
+varying vec3 vW;
 float ss2(float a, float b, float x) {
   float t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
@@ -91,6 +103,7 @@ void main() {
   float g = exp(-x * x) * ss2(0.0, 0.2, uPf) * ss2(1.0, 0.8, uPf) * uPinch;
   float s = (1.0 - 0.62 * g) * uBreath;
   vec3 p = vec3(position.x * s, (position.y - 15.0) * s + 15.0, position.z);
+  vW = (modelMatrix * vec4(p, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `;
@@ -102,7 +115,10 @@ uniform float uFlight;
 uniform float uOn;
 uniform float uTruchet;
 uniform float uCutWall;
+uniform vec3 uCam;
+varying vec3 vW;
 varying float vMir;
+${SIGHT_GLSL}
 varying float vDepth;
 varying float vAng;
 void main() {
@@ -125,42 +141,51 @@ void main() {
   colr = mix(colr, hot, arc);
   float arm = mod(floor(vMir * 8.0 + vDepth / 12.0) + floor(uBar / 2.0), 4.0);
   if (uCutWall * (1.0 - step(0.5, arm)) > 0.5) discard;
+  if (sightLine(vW, uCam) < 0.5) discard;
   gl_FragColor = vec4(colr, uOn);
 }
 `;
 
 function dustLayer() {
   const N = 400;
-  const ring = new Float32Array(N), spoke = new Float32Array(N), rnd = new Float32Array(N);
+  const ring = new Float32Array(N * 2), spoke = new Float32Array(N * 2), rnd = new Float32Array(N * 2), end = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
-    ring[i] = Math.floor(i / 16);
-    spoke[i] = i % 16;
-    rnd[i] = ((i * 9301 + 49297) % 233280) / 233280;
+    for (let e = 0; e < 2; e++) {
+      const v = i * 2 + e;
+      ring[v] = Math.floor(i / 16);
+      spoke[v] = i % 16;
+      rnd[v] = ((i * 9301 + 49297) % 233280) / 233280;
+      end[v] = e;
+    }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
   geometry.setAttribute('aRing', new THREE.BufferAttribute(ring, 1));
   geometry.setAttribute('aSpoke', new THREE.BufferAttribute(spoke, 1));
   geometry.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
+  geometry.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uPhrase: { value: 0 }, uDir: { value: 1 }, uStreak: { value: 0 } },
+    uniforms: { uSec: { value: 0 }, uPhrase: { value: 0 }, uDir: { value: 1 }, uStreak: { value: 0 }, uCam: { value: new THREE.Vector3() } },
     vertexShader: `
 attribute float aRing;
 attribute float aSpoke;
 attribute float aRnd;
+attribute float aEnd;
 uniform float uSec;
 uniform float uPhrase;
 uniform float uDir;
 uniform float uStreak;
+uniform vec3 uCam;
 varying float vA;
+${SIGHT_GLSL}
 void main() {
   float dd = fract(aRing / 25.0 - uSec / mix(100.0, 8.0, uStreak)) * 300.0;
   float turn = mod(aRing, 2.0) * 2.0 - 1.0;
   float ang = aSpoke / 16.0 * 6.2831853 + aRing * 0.031 + turn * uDir * uPhrase / 8.0 * 6.2831853;
   float rad = 3.3 + aRnd * 1.6;
-  vec3 p = vec3(cos(ang) * rad, sin(ang) * rad + 15.0, -336.0 + dd);
-  vA = smoothstep(0.0, 6.0, dd) * (1.0 - smoothstep(290.0, 300.0, dd));
-  gl_PointSize = 3.0;
+  float tail = mix(0.6, 9.0, uStreak);
+  vec3 p = vec3(cos(ang) * rad, sin(ang) * rad + 15.0, -336.0 + dd - aEnd * tail);
+  vA = smoothstep(0.0, 6.0, dd) * (1.0 - smoothstep(290.0, 300.0, dd)) * (1.0 - aEnd * 0.6) * sightLine(p, uCam);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `,
@@ -174,7 +199,7 @@ void main() {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  return { mesh: new THREE.Points(geometry, material), material };
+  return { mesh: new THREE.LineSegments(geometry, material), material };
 }
 
 function stripeTexture() {
@@ -252,7 +277,7 @@ function layer(geometry, side, truchet) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSec: { value: 0 }, uBar: { value: 0 }, uFlight: { value: 0 }, uOn: { value: 1 }, uBreath: { value: 1 },
-      uPinch: { value: 0 }, uDw: { value: 150 }, uPf: { value: 0 }, uTruchet: { value: 0 }, uCutWall: { value: 0 },
+      uPinch: { value: 0 }, uDw: { value: 150 }, uPf: { value: 0 }, uTruchet: { value: 0 }, uCutWall: { value: 0 }, uCam: { value: new THREE.Vector3() },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -279,7 +304,7 @@ export function createTunnel() {
   group.add(dust.mesh, ribs, knot, domes, teeth);
   return {
     mesh: group,
-    update(sec) {
+    update(sec, cam) {
       const ph = Math.floor(sec / 12);
       const pf = (sec / 12) % 1;
       const dealt = (id) => ((((id - SEED_O - 2 * ph + 60) % 6) + 6) % 6) < 2;
@@ -288,6 +313,7 @@ export function createTunnel() {
       dust.material.uniforms.uSec.value = sec;
       dust.material.uniforms.uPhrase.value = sec / 12;
       knot.rotation.z = (sec * TAU) / 60;
+      dust.material.uniforms.uCam.value.copy(cam);
       dust.material.uniforms.uStreak.value = sec >= 60.35 && sec < 84.35 && dealt(1) ? 1 : 0;
       domes.visible = dealt(3);
       teeth.visible = dealt(4);
@@ -297,6 +323,7 @@ export function createTunnel() {
         u.uBar.value = barOf(sec);
         u.uFlight.value = sec >= 60.35 ? 1 : 0;
         u.uBreath.value = breathJS(sec);
+        u.uCam.value.copy(cam);
         u.uPinch.value = dealt(0) ? 1 : 0;
         u.uDw.value = dw;
         u.uPf.value = pf;

@@ -145,7 +145,7 @@ function frame(now) {
   stalks.update(state.t);
   orbs.update(state.t);
   serpents.update(state.t);
-  tunnel.update(state.t);
+  tunnel.update(state.t, camera.position);
   idol.update(state.t);
   field.update(state.t);
   hands.update(state.t);
