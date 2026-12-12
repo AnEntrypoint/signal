@@ -1,20 +1,8 @@
 import * as THREE from 'three';
+import { emitter } from '../port/emit.js';
+import { EYE_LIB_GLSL } from '../port/eye-lib.glsl.js';
 
 const LID = { W: 22, H: 19, band: 0.95 };
-
-function emitter() {
-  const positions = [];
-  const colors = [];
-  let col = [0, 0, 0];
-  return {
-    positions, colors,
-    color(r, g, b) { col = [r, g, b]; },
-    tri(a, b, c) {
-      for (const p of [a, b, c]) { positions.push(p[0], p[1], p[2]); colors.push(col[0], col[1], col[2]); }
-    },
-    quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); },
-  };
-}
 
 export function lidGeometry() {
   const e = emitter();
@@ -58,21 +46,13 @@ export function lidGeometry() {
 }
 
 const VERT = `
+${EYE_LIB_GLSL}
 uniform float uSec;
 attribute vec3 color;
 varying vec3 vColor;
 const float W = 22.0;
 const float H = 19.0;
 const float BAND = 0.95;
-const float TAU = 6.28318530718;
-float ss(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-float blink(float sec, float tb) { return 1.0 - ss(tb - 0.1, tb, sec) * (1.0 - ss(tb + 0.06, tb + 0.3, sec)); }
-float lidOpen(float sec) {
-  float u = (sec - 3.35) / 1.5;
-  float stepped = clamp(floor(u) + 1.0 + ss(0.0, 0.3, fract(u)), 0.0, 6.0) / 6.0 * 0.85;
-  float open = stepped + step(12.35, sec) * 0.15;
-  return open * blink(sec, 93.35) * blink(sec, 131.6) * (1.0 - ss(186.0, 191.7, sec));
-}
 void main() {
   vColor = color;
   float lower = step(50.0, position.x);
