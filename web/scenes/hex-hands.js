@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { breathJS } from '../port/pulse-clock.js';
+import { breathJS, beatOf, liveJS } from '../port/pulse-clock.js';
 import { inLayer, fadeIn } from '../port/layers.js';
 
 const D = Math.PI / 180;
@@ -43,6 +43,7 @@ function handGroup(s) {
   addPart(group, new THREE.SphereGeometry(1, 16, 12), new THREE.Vector3(0, 2.6, 0), black, hot, [1.7, 3.2, 0.6]);
   addPart(group, new THREE.CylinderGeometry(1.7, 1.4, 14.2, 16), new THREE.Vector3(0, -6.9, 0), black, hot);
   group.scale.x = s;
+  group.userData.hot = hot;
   return group;
 }
 
@@ -60,6 +61,9 @@ export function createHands() {
         const s = i === 0 ? 1 : -1;
         h.position.set(s * (19.2 + (1 - reach) * 24), -1.2, 0);
         h.scale.set(s * b, b, b);
+        const kick = Math.exp(-5 * ((beatOf(sec) - 8 / 90) % 1 + 1) % 1) * liveJS(sec);
+        const k = 0.35 + 0.65 * kick;
+        h.userData.hot.color.setRGB(k, 0.165 * k, 0.541 * k);
       });
       root.visible = inLayer('hands', sec);
     },
