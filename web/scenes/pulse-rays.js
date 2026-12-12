@@ -86,7 +86,6 @@ export function createRays() {
     uniforms: { uSec: { value: 0 }, uOn: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
-    vertexColors: true,
     side: THREE.DoubleSide,
     transparent: true,
   });

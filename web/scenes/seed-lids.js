@@ -88,7 +88,6 @@ export function createLids() {
     uniforms: { uSec: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
-    vertexColors: true,
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(lidGeometry(), material);
