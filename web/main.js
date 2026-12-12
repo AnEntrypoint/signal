@@ -13,6 +13,7 @@ import { createSerpents } from './scenes/bloom-serpents.js';
 import { createTunnel } from './scenes/deep-tunnel.js';
 import { createIdol } from './scenes/hex-idol.js';
 import { createField } from './scenes/field-mandala.js';
+import { createHands } from './scenes/hex-hands.js';
 import { createSun } from './scenes/sky-sun.js';
 
 const params = new URLSearchParams(location.search);
@@ -50,6 +51,8 @@ const idol = createIdol();
 scene.add(idol.mesh);
 const field = createField();
 scene.add(field.mesh);
+const hands = createHands();
+scene.add(hands.mesh);
 const sun = createSun();
 scene.add(sun.mesh);
 
@@ -133,6 +136,7 @@ function frame(now) {
   tunnel.update(state.t);
   idol.update(state.t);
   field.update(state.t);
+  hands.update(state.t);
   sun.update(state.t);
   placeCamera();
   renderer.render(scene, camera);
