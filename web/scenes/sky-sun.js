@@ -111,7 +111,7 @@ export function createSun() {
     depthWrite: false,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), material);
-  mesh.position.set(0, 22, -80);
+  mesh.position.set(0, 0, 0);
   mesh.frustumCulled = false;
   return {
     mesh,
