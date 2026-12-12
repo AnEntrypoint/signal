@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { breathJS, barOf } from '../port/pulse-clock.js';
 import { inLayer } from '../port/layers.js';
+import { pick } from '../port/seed.js';
+
+const SEED_O = pick(30, 6);
 
 const AXIS_Y = 15, RAD = 6, Z0 = -36, Z1 = -336, TAU = Math.PI * 2;
 const GATES = 50;
@@ -261,7 +264,7 @@ export function createTunnel() {
     update(sec) {
       const ph = Math.floor(sec / 12);
       const pf = (sec / 12) % 1;
-      const dealt = (id) => ((id - 2 * ph + 60) % 6) < 2;
+      const dealt = (id) => ((((id - SEED_O - 2 * ph + 60) % 6) + 6) % 6) < 2;
       const dw = ((0.5 + ph * 0.37) % 1) * 150 + 70;
       group.visible = inLayer('tunnel', sec);
       dust.material.uniforms.uSec.value = sec;

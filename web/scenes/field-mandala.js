@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { beatOf, barOf, liveJS, ss } from '../port/pulse-clock.js';
+import { pick } from '../port/seed.js';
 import { inLayer, growEdgeJS, resetEdgeJS } from '../port/layers.js';
 
 const RADIUS = 90;
@@ -22,6 +23,7 @@ uniform float uRf;
 uniform float uEnd;
 uniform float uUnder;
 uniform float uFam;
+uniform float uSeedDeal;
 varying vec2 vP;
 const float BW = 3.2142857;
 const float TAU_ = 6.28318530718;
@@ -237,7 +239,7 @@ void main() {
 
   float zone = min(2.0, floor(r / 30.0));
   float phI = max(0.0, floor((uSec - 0.35) / 12.0));
-  float vi = mod(phI + zone, 5.0);
+  float vi = mod(phI + zone + uSeedDeal, 5.0);
   vec3 deckCol = vi < 0.5 ? col : (vi < 1.5 ? colBd : (vi < 2.5 ? colOp : (vi < 3.5 ? colMo : colAz)));
 
   float kick = exp(-5.0 * fract(uBeat - r / 90.0)) * uLive;
@@ -307,7 +309,7 @@ export function createField() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSec: { value: 0 }, uBar: { value: 0 }, uBeat: { value: 0 }, uLive: { value: 0 }, uR: { value: 0 }, uRf: { value: 999 },
-      uEnd: { value: 1 }, uUnder: { value: 0 }, uFam: { value: 0 },
+      uEnd: { value: 1 }, uUnder: { value: 0 }, uFam: { value: 0 }, uSeedDeal: { value: pick(18, 5) },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
