@@ -174,6 +174,22 @@ void main() {
   return { mesh: new THREE.Points(geometry, material), material };
 }
 
+function stripeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 2;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 64, 2);
+  g.fillStyle = '#ff3300';
+  g.fillRect(0, 0, 32, 2);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(24, 1);
+  return t;
+}
+
 function domeMesh() {
   const N = 12;
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff1a55 }), N);
@@ -197,6 +213,17 @@ function ribsGroup() {
       pts.push(new THREE.Vector3(Math.cos(a) * 5.5, AXIS_Y + Math.sin(a) * 5.5, z));
     }
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x9aa0c8 })));
+    const nb = Math.floor((Z0 - Z1) / 4);
+    const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a8a }), nb);
+    const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), ss = new THREE.Vector3(1, 1, 1);
+    for (let j = 0; j < nb; j++) {
+      const z = Z1 + 2 + 4 * j;
+      const a = (z - Z1) * 0.06 + (k * TAU) / 8;
+      pp.set(Math.cos(a) * 5.5, AXIS_Y + Math.sin(a) * 5.5, z);
+      mm.compose(pp, qq, ss);
+      beads.setMatrixAt(j, mm);
+    }
+    group.add(beads);
   }
   return group;
 }
@@ -225,7 +252,7 @@ export function createTunnel() {
   const layers = [wall, gates, core];
   const dust = dustLayer();
   const ribs = ribsGroup();
-  const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ color: 0xff3300 }));
+  const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ map: stripeTexture() }));
   knot.position.set(0, AXIS_Y, -320);
   const domes = domeMesh();
   group.add(dust.mesh, ribs, knot, domes);
