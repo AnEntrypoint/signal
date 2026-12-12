@@ -184,6 +184,7 @@ function frame(now) {
     frameBody(now);
   } catch (err) {
     window.__frameError = String((err && err.stack) || err);
+    console.error('frame error, the loop continues: ' + window.__frameError);
     state.raf = state.playing ? requestAnimationFrame(frame) : 0;
   }
 }
