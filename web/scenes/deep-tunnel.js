@@ -75,6 +75,7 @@ uniform float uDw;
 uniform float uPf;
 varying float vDepth;
 varying float vAng;
+varying float vMir;
 float ss2(float a, float b, float x) {
   float t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
@@ -82,6 +83,7 @@ float ss2(float a, float b, float x) {
 void main() {
   vDepth = depth;
   vAng = atan(position.y - 15.0, position.x) / 6.2831853;
+  vMir = atan(position.y - 15.0, abs(position.x)) / 6.2831853 + 0.25;
   float x = (depth - uDw) / 18.0;
   float g = exp(-x * x) * ss2(0.0, 0.2, uPf) * ss2(1.0, 0.8, uPf) * uPinch;
   float s = (1.0 - 0.62 * g) * uBreath;
@@ -96,6 +98,8 @@ uniform float uBar;
 uniform float uFlight;
 uniform float uOn;
 uniform float uTruchet;
+uniform float uCutWall;
+varying float vMir;
 varying float vDepth;
 varying float vAng;
 void main() {
@@ -116,15 +120,77 @@ void main() {
   float dT = min(abs(length(fq) - 0.5), abs(length(fq - 1.0) - 0.5));
   float arc = (1.0 - smoothstep(0.05, 0.11, dT)) * uTruchet;
   colr = mix(colr, hot, arc);
+  float arm = mod(floor(vMir * 8.0 + vDepth / 12.0) + floor(uBar / 2.0), 4.0);
+  if (uCutWall * (1.0 - step(0.5, arm)) > 0.5) discard;
   gl_FragColor = vec4(colr, uOn);
 }
 `;
+
+function dustLayer() {
+  const N = 400;
+  const ring = new Float32Array(N), spoke = new Float32Array(N), rnd = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    ring[i] = Math.floor(i / 16);
+    spoke[i] = i % 16;
+    rnd[i] = ((i * 9301 + 49297) % 233280) / 233280;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  geometry.setAttribute('aRing', new THREE.BufferAttribute(ring, 1));
+  geometry.setAttribute('aSpoke', new THREE.BufferAttribute(spoke, 1));
+  geometry.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uSec: { value: 0 }, uPhrase: { value: 0 }, uDir: { value: 1 } },
+    vertexShader: `
+attribute float aRing;
+attribute float aSpoke;
+attribute float aRnd;
+uniform float uSec;
+uniform float uPhrase;
+uniform float uDir;
+varying float vA;
+void main() {
+  float dd = fract(aRing / 25.0 - uSec / 100.0) * 300.0;
+  float turn = mod(aRing, 2.0) * 2.0 - 1.0;
+  float ang = aSpoke / 16.0 * 6.2831853 + aRing * 0.031 + turn * uDir * uPhrase / 8.0 * 6.2831853;
+  float rad = 3.3 + aRnd * 1.6;
+  vec3 p = vec3(cos(ang) * rad, sin(ang) * rad + 15.0, -336.0 + dd);
+  vA = smoothstep(0.0, 6.0, dd) * (1.0 - smoothstep(290.0, 300.0, dd));
+  gl_PointSize = 3.0;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}
+`,
+    fragmentShader: `
+varying float vA;
+void main() {
+  gl_FragColor = vec4(vec3(1.0, 0.1, 0.5) * vA, 1.0);
+}
+`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  return { mesh: new THREE.Points(geometry, material), material };
+}
+
+function ribsGroup() {
+  const group = new THREE.Group();
+  for (let k = 0; k < 8; k++) {
+    const pts = [];
+    for (let z = Z1; z <= Z0; z += 1.5) {
+      const a = (z - Z1) * 0.06 + (k * TAU) / 8;
+      pts.push(new THREE.Vector3(Math.cos(a) * 5.5, AXIS_Y + Math.sin(a) * 5.5, z));
+    }
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x9aa0c8 })));
+  }
+  return group;
+}
 
 function layer(geometry, side, truchet) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSec: { value: 0 }, uBar: { value: 0 }, uFlight: { value: 0 }, uOn: { value: 1 }, uBreath: { value: 1 },
-      uPinch: { value: 0 }, uDw: { value: 150 }, uPf: { value: 0 }, uTruchet: { value: truchet ? 0 : 0 },
+      uPinch: { value: 0 }, uDw: { value: 150 }, uPf: { value: 0 }, uTruchet: { value: 0 }, uCutWall: { value: 0 },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -142,6 +208,11 @@ export function createTunnel() {
   const group = new THREE.Group();
   group.add(wall.mesh, gates.mesh, core.mesh);
   const layers = [wall, gates, core];
+  const dust = dustLayer();
+  const ribs = ribsGroup();
+  const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ color: 0xff3300 }));
+  knot.position.set(0, AXIS_Y, -320);
+  group.add(dust.mesh, ribs, knot);
   return {
     mesh: group,
     update(sec) {
@@ -150,6 +221,9 @@ export function createTunnel() {
       const dealt = (id) => ((id - 2 * ph + 60) % 6) < 2;
       const dw = ((0.5 + ph * 0.37) % 1) * 150 + 70;
       group.visible = inLayer('tunnel', sec);
+      dust.material.uniforms.uSec.value = sec;
+      dust.material.uniforms.uPhrase.value = sec / 12;
+      knot.rotation.z = (sec * TAU) / 60;
       for (const L of layers) {
         const u = L.material.uniforms;
         u.uSec.value = sec;
@@ -160,6 +234,7 @@ export function createTunnel() {
         u.uDw.value = dw;
         u.uPf.value = pf;
         u.uTruchet.value = L.truchet && dealt(5) ? 1 : 0;
+        u.uCutWall.value = L.truchet && sec > 60.35 ? 1 : 0;
       }
     },
   };
