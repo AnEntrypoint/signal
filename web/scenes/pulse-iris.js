@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { EYE_LIB_GLSL } from '../port/eye-lib.glsl.js';
+import { unit } from '../port/seed.js';
 
 const FRAG = `
 ${EYE_LIB_GLSL}
 uniform float uSec;
 uniform float uOn;
+uniform float uCutKind;
 varying vec2 vP;
 float winG(float sec, float a, float b) { return ss(a - 0.75, a + 0.75, sec) * (1.0 - ss(b - 0.75, b + 0.75, sec)); }
 vec3 A = vec3(0.1, 0.25, 1.0);
@@ -113,7 +115,11 @@ void main() {
   float hk = floor((r - 5.4) / 0.4);
   float bf2 = floor(bar);
   float cutRing = step(mod(hk + bf2, 4.0), 0.5);
-  float hole = step(5.4, r) * step(r, 9.0) * cutRing * step(12.35, sec);
+  float sect = floor((atan(p.y, abs(p.x)) / TAU + 0.25) * 16.0);
+  float cutWedge = step(mod(sect + bf2, 4.0), 0.5);
+  float cutCheck = step(mod(hk + sect + bf2, 2.0), 0.5) * step(mod(hk, 3.0), 0.5);
+  float cutSel = uCutKind < 0.5 ? cutRing : (uCutKind < 1.5 ? cutWedge : cutCheck);
+  float hole = step(5.4, r) * step(r, 9.0) * cutSel * step(12.35, sec);
   gl_FragColor = vec4(col, uOn * eyeOn * (1.0 - hole));
 }
 `;
@@ -131,7 +137,7 @@ void main() {
 
 export function createIris() {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uOn: { value: 1 } },
+    uniforms: { uSec: { value: 0 }, uOn: { value: 1 }, uCutKind: { value: Math.floor(unit(28) * 3) } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     transparent: true,

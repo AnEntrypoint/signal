@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { barOf, eyeOpenJS } from '../port/pulse-clock.js';
+import { unit } from '../port/seed.js';
 
 function gasketCircles() {
   const out = [], r1 = 1 / (1 + 2 / Math.sqrt(3));
@@ -27,8 +28,16 @@ ${GASKET_GLSL}
 uniform float uSec;
 uniform float uBar;
 uniform float uOn;
+uniform float uDepthSeed;
 varying vec2 vP;
 const float TAU_ = 6.28318530718;
+float rowDots(vec2 p, float rc, float n, float spd, float rad, float ph) {
+  float an2 = atan(p.y, p.x) / TAU_ + uSec * spd + ph;
+  float q = fract(an2 * n) - 0.5;
+  float cw = rc * TAU_ / n;
+  float d = sqrt(q * q * cw * cw + (length(p) - rc) * (length(p) - rc));
+  return 1.0 - smoothstep(rad - 0.01, rad, d);
+}
 vec3 A = vec3(0.1, 0.25, 1.0);
 vec3 B = vec3(0.5, 0.05, 1.0);
 vec3 HOT = vec3(1.0, 0.1, 0.6);
@@ -45,6 +54,9 @@ void main() {
   float d = sqrt(q * q * pow(TAU_ * 3.3 / 12.0, 2.0) + (r - 3.3) * (r - 3.3));
   float dots = 1.0 - smoothstep(0.38 - aa, 0.38, d);
   col = mix(col, HOT, dots);
+  float far = rowDots(vP, 2.2, 8.0, 0.012, 0.3, uDepthSeed) * 0.45;
+  float mid = rowDots(vP, 3.2, 12.0, -0.02, 0.34, uDepthSeed * 0.5) * 0.7;
+  col += vec3(0.2, 0.1, 1.0) * far + vec3(1.0, 0.4, 0.1) * mid;
   vec2 gp = vP / 4.4;
   float gw = max(fwidth(gp.x), 0.0005);
   float hw = max(gw * 0.9, 0.008);
@@ -77,7 +89,7 @@ void main() {
 
 export function createPupil() {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uOn: { value: 1 } },
+    uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uOn: { value: 1 }, uDepthSeed: { value: unit(29) } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     transparent: true,
