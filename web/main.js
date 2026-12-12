@@ -27,7 +27,9 @@ const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const maxRatio = Math.min(devicePixelRatio, 1.5);
+let quality = maxRatio;
+renderer.setPixelRatio(quality);
 renderer.setClearColor(0x000000, 1);
 const scene = new THREE.Scene();
 const eye = new THREE.Group();
@@ -124,12 +126,28 @@ function updateHud() {
   hud.textContent = (state.playing ? 'playing' : 'paused') + '  ' + sec + ' / ' + SCORE.duration + '  ' + sectionAt(state.t) + '\n[p] play/pause  [r] reset  [wasd] move (paused)  [drag] look  [wheel] zoom';
 }
 
+let frameEma = 0;
+let qualityChangedAt = 0;
+function adaptQuality(dt) {
+  if (dt > 200) return;
+  frameEma = frameEma ? frameEma * 0.9 + dt * 0.1 : dt;
+  const t = performance.now();
+  if (t - qualityChangedAt < 3000) return;
+  if (frameEma > 45 && quality > 0.5) quality = Math.max(0.5, quality * 0.75);
+  else if (frameEma < 36 && quality < maxRatio) quality = Math.min(maxRatio, quality * 1.25);
+  else return;
+  qualityChangedAt = t;
+  renderer.setPixelRatio(quality);
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+
 function frame(now) {
   state.raf = 0;
   if (document.hidden) return;
   if (state.playing && now - state.lastFrame < FRAME_MS) { state.raf = requestAnimationFrame(frame); return; }
   const dt = state.last ? Math.min(0.25, (now - state.last) / 1000) : 0;
   state.last = now;
+  if (state.playing && state.lastFrame) adaptQuality(now - state.lastFrame);
   state.lastFrame = now;
   if (state.playing) {
     if (link) state.t = Math.min(SCORE.duration, roomTime(Date.now()));
