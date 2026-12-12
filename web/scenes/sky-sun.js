@@ -22,6 +22,8 @@ uniform float uAsc;
 uniform float uPeak;
 uniform float uBreath;
 uniform float uSunCut;
+uniform float uSigN;
+uniform float uSigM;
 varying vec2 vP;
 const float PI_ = 3.14159265359;
 const float TAU_ = 6.28318530718;
@@ -90,7 +92,7 @@ void main() {
   float truchet = (1.0 - smoothstep(0.05, 0.11, dT)) * uPeak;
   col += truchet * inIris * pal(0.5 + tm / PI_);
 
-  float sn = 7.0, sm = 3.0;
+  float sn = uSigN, sm = uSigM;
   float wdg = TAU_ / sn;
   float thS = atan(vP.x, vP.y);
   float hS = 1.85 * cos(sm * PI_ / sn), hlS = 1.85 * sin(sm * PI_ / sn);
@@ -121,7 +123,7 @@ export function createSun() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSec: { value: 0 }, uBar: { value: 0 }, uBeat: { value: 0 }, uLive: { value: 0 }, uU: { value: 0 },
-      uShrink: { value: 1 }, uAsc: { value: 0 }, uPeak: { value: 0 }, uBreath: { value: 0 }, uSunCut: { value: pick(64, 3) },
+      uShrink: { value: 1 }, uAsc: { value: 0 }, uPeak: { value: 0 }, uBreath: { value: 0 }, uSunCut: { value: pick(64, 3) }, uSigN: { value: [5, 7, 8, 9][pick(63, 4)] }, uSigM: { value: [2, 3, 3, 4][pick(63, 4)] },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

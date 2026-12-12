@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { TAU, breathJS, eyeOpenJS } from '../port/pulse-clock.js';
+import { pick } from '../port/seed.js';
 
 const R = 4.0;
-const FAM = [[1, 1], [-5, 0.5], [13, 0.35]];
+const FAMS = [[[1, 1], [-5, 0.5], [13, 0.35]], [[1, 1], [7, 0.5]]];
+const FAM = FAMS[pick(35, 2)];
 
 function curve(copy, N) {
   const total = FAM.reduce((a, [, w]) => a + w, 0);

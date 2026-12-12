@@ -182,7 +182,7 @@ function stripeTexture() {
   c.width = 64;
   c.height = 2;
   const g = c.getContext('2d');
-  g.fillStyle = '#000';
+  g.fillStyle = pick(32, 2) === 1 ? '#fff' : '#000';
   g.fillRect(0, 0, 64, 2);
   g.fillStyle = '#ff3300';
   g.fillRect(0, 0, 32, 2);

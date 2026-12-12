@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { BODIES, frame, tubeR, spine } from '../port/serpent-curve.js';
 import { breathJS, beatOf, liveJS } from '../port/pulse-clock.js';
 import { inLayer } from '../port/layers.js';
+import { pick } from '../port/seed.js';
+
+const SKIN_DEAL = pick(50, 3);
+const skinKind = (b) => (SKIN_DEAL === 0 ? b[7] : SKIN_DEAL === 1 ? (b[7] < 1.5 ? 1 - b[7] : b[7]) : (b[7] < 1.5 ? b[8] : b[7]));
 
 const TAU = Math.PI * 2;
 const D = Math.PI / 180;
@@ -21,7 +25,7 @@ function tubeGeometry(far) {
         const a = (j / SN) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         const n = [F.N[0] * ca + F.B[0] * sa, F.N[1] * ca + F.B[1] * sa, F.N[2] * ca + F.B[2] * sa];
         pos.push(F.P[0] + n[0] * r, F.P[1] + n[1] * r, F.P[2] + n[2] * r);
-        aS.push(s); aKind.push(b[7]); aRing.push(b[8]); aPair.push(pair);
+        aS.push(s); aKind.push(skinKind(b)); aRing.push(b[8]); aPair.push(pair);
         aRoot.push(root[0], root[2]); aPhase.push(phase); aRate.push(rate); aRad.push(b[1]);
         row.push(pos.length / 3 - 1);
       }
