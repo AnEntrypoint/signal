@@ -201,4 +201,4 @@ document.addEventListener('visibilitychange', () => {
 resize();
 state.dirty = true;
 kick();
-window.__signal = { play, pause, reset, state, get t() { return state.t; } };
+window.__signal = { play, pause, reset, seek(t) { state.t = t; state.dirty = true; kick(); }, state, get t() { return state.t; } };
