@@ -88,12 +88,25 @@ void main() {
   float truchet = (1.0 - smoothstep(0.05, 0.11, dT)) * uPeak;
   col += truchet * inIris * pal(0.5 + tm / PI_);
 
-  float sigil = (1.0 - smoothstep(0.035, 0.09, lineF(r - 1.85, 0.12, aa))) * step(r, 2.3);
+  float sn = 7.0, sm = 3.0;
+  float wdg = TAU_ / sn;
+  float thS = atan(vP.x, vP.y);
+  float hS = 1.85 * cos(sm * PI_ / sn), hlS = 1.85 * sin(sm * PI_ / sn);
+  float a0 = fract((thS - sm * PI_ / sn + wdg * 0.5) / wdg) * wdg - wdg * 0.5;
+  float dS = 9.0;
+  for (int j = -2; j <= 2; j++) {
+    float aj = a0 + wdg * float(j);
+    float px = r * cos(aj), py = r * sin(aj);
+    dS = min(dS, length(vec2(px - hS, max(abs(py) - hlS, 0.0))));
+  }
+  float sigil = (1.0 - smoothstep(0.035, 0.09, dS)) * step(r, 2.3);
   col += sigil * fire(0.15);
 
   float L = 0.6 + 0.4 * min(1.0, exp(-5.0 * fract(uBeat - r / 9.0)) * uLive + uPeak);
   col *= L;
   float solid = max(step(r, 10.1), tooth) * step(rRaw / uShrink, 13.1);
+  float holeC = min(1.0, coreB * inIris * fillB + tCore * inRow);
+  if (holeC > 0.5) discard;
   gl_FragColor = vec4(col, max(solid, rim));
 }
 `;
