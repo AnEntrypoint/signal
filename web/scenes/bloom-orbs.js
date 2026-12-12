@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLayer } from '../port/layers.js';
 import { breathJS, beatOf, liveJS } from '../port/pulse-clock.js';
 import { backOutJS, endJS, phraseOf } from '../port/field-clock.js';
 
@@ -121,7 +122,7 @@ export function createOrbs() {
       u.uEnd.value = endJS(sec);
       u.uBreath.value = breathJS(sec);
       u.uLive.value = liveJS(sec);
-      mesh.visible = sec >= 36.35 && sec < 192;
+      mesh.visible = inLayer('orbs', sec);
     },
   };
 }

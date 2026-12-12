@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLayer } from '../port/layers.js';
 import { BODIES, frame, tubeR } from '../port/serpent-curve.js';
 import { beatOf, breathJS } from '../port/pulse-clock.js';
 
@@ -99,7 +100,7 @@ export function createSerpents() {
     update(sec) {
       material.uniforms.uSec.value = sec;
       material.uniforms.uBreath.value = breathJS(sec);
-      mesh.visible = sec >= 24.35 && sec < 192;
+      mesh.visible = inLayer('serpents', sec);
     },
   };
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLayer } from '../port/layers.js';
 import { breathJS, barOf, beatOf } from '../port/pulse-clock.js';
 
 const AXIS_Y = 15, RAD = 6, Z0 = -36, Z1 = -336, TAU = Math.PI * 2;
@@ -119,8 +120,7 @@ export function createTunnel() {
   return {
     mesh: group,
     update(sec) {
-      const visible = sec >= 51.35 && sec < 87.35;
-      group.visible = visible;
+      group.visible = inLayer('tunnel', sec);
       for (const L of layers) {
         L.material.uniforms.uSec.value = sec;
         L.material.uniforms.uBar.value = barOf(sec);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLayer } from '../port/layers.js';
 import { breathJS, beatOf, barOf, liveJS } from '../port/pulse-clock.js';
 import { backOutJS, riseJS, endJS, kickJS } from '../port/field-clock.js';
 
@@ -140,7 +141,7 @@ export function createStalks() {
       u.uEnd.value = endJS(sec);
       u.uBreath.value = breathJS(sec);
       u.uLive.value = liveJS(sec);
-      mesh.visible = sec >= 24.35 && sec < 192;
+      mesh.visible = inLayer('stalks', sec);
     },
   };
 }

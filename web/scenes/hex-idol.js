@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLayer } from '../port/layers.js';
 import { beatOf, barOf } from '../port/pulse-clock.js';
 
 const FRAMES = 9;
@@ -89,7 +90,7 @@ export function createIdol() {
   return {
     mesh: group,
     update(sec) {
-      group.visible = sec >= 81.35 && sec < 97.35;
+      group.visible = inLayer('chamber', sec);
       for (const f of frames) {
         const u = f.material.uniforms;
         u.uSec.value = sec;
