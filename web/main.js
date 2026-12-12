@@ -325,10 +325,12 @@ Object.keys(sceneGroups).forEach((name, i) => {
   sceneGroups[name].traverse((o) => o.layers.set(bit));
 });
 camera.layers.enableAll();
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__ctxLost = (window.__ctxLost || 0) + 1; });
+canvas.addEventListener('webglcontextrestored', () => { window.__ctxRestored = (window.__ctxRestored || 0) + 1; });
 window.__scenes = {
   names: Object.keys(sceneBits),
   toggle(name, on) { if (on) camera.layers.enable(sceneBits[name]); else camera.layers.disable(sceneBits[name]); },
-  info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+  info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lost: window.__ctxLost || 0, restored: window.__ctxRestored || 0, frames: state.frames }; },
 };
 const at = Number(params.get('at'));
 if (params.has('at') && Number.isFinite(at)) {
