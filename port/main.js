@@ -26,8 +26,10 @@ const hud = document.getElementById('hud');
 const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: 'low-power' });
+const maxRatio = Math.min(devicePixelRatio, parseFloat(params.get('dpr')) || 1.5);
+let quality = maxRatio;
+renderer.setPixelRatio(quality);
 renderer.setClearColor(0x000000, 1);
 const scene = new THREE.Scene();
 const eye = new THREE.Group();
@@ -124,12 +126,28 @@ function updateHud() {
   hud.textContent = (state.playing ? 'playing' : 'paused') + '  ' + sec + ' / ' + SCORE.duration + '  ' + sectionAt(state.t) + '\n[p] play/pause  [r] reset  [wasd] move (paused)  [drag] look  [wheel] zoom';
 }
 
-function frame(now) {
+let frameEma = 0;
+let qualityChangedAt = 0;
+function adaptQuality(dt) {
+  if (dt > 200) return;
+  frameEma = frameEma ? frameEma * 0.9 + dt * 0.1 : dt;
+  const t = performance.now();
+  if (t - qualityChangedAt < 3000) return;
+  if (frameEma > 45 && quality > 0.5) quality = Math.max(0.5, quality * 0.75);
+  else if (frameEma < 36 && quality < maxRatio) quality = Math.min(maxRatio, quality * 1.25);
+  else return;
+  qualityChangedAt = t;
+  renderer.setPixelRatio(quality);
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+
+function frameBody(now) {
   state.raf = 0;
   if (document.hidden) return;
   if (state.playing && now - state.lastFrame < FRAME_MS) { state.raf = requestAnimationFrame(frame); return; }
   const dt = state.last ? Math.min(0.25, (now - state.last) / 1000) : 0;
   state.last = now;
+  if (state.playing && state.lastFrame) adaptQuality(now - state.lastFrame);
   state.lastFrame = now;
   if (state.playing) {
     if (link) state.t = Math.min(SCORE.duration, roomTime(Date.now()));
@@ -159,6 +177,15 @@ function frame(now) {
   state.dirty = false;
   state.frames += 1;
   if (state.playing) state.raf = requestAnimationFrame(frame);
+}
+
+function frame(now) {
+  try {
+    frameBody(now);
+  } catch (err) {
+    window.__frameError = String((err && err.stack) || err);
+    state.raf = state.playing ? requestAnimationFrame(frame) : 0;
+  }
 }
 
 function kick() {
@@ -250,6 +277,15 @@ document.addEventListener('visibilitychange', () => {
 resize();
 state.dirty = true;
 kick();
+if (params.get('pre') !== '0') {
+  const hidden = [];
+  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.compileAsync(scene, camera).catch(() => {}).finally(() => {
+    hidden.forEach((o) => { o.visible = false; });
+    state.dirty = true;
+    kick();
+  });
+}
 let link = null;
 const shared = { t: 0, wall: 0, playing: false };
 const roomTime = (nowMs) => (shared.playing ? shared.t + (nowMs - shared.wall) / 1000 : shared.t);
@@ -290,6 +326,22 @@ if (roomName) {
     });
   });
 }
+const sceneGroups = { lids: lids.mesh, rays: rays.mesh, iris: iris.mesh, pupil: pupil.mesh, beads: beads.mesh, knot: knot.mesh, halo: haloDrips.mesh, sun: sun.mesh, stalks: stalks.mesh, orbs: orbs.mesh, serpents: serpents.mesh, tunnel: tunnel.mesh, idol: idol.mesh, hands: hands.mesh, circuit: circuit.mesh, field: field.mesh };
+const sceneBits = {};
+Object.keys(sceneGroups).forEach((name, i) => {
+  const bit = i + 1;
+  sceneBits[name] = bit;
+  sceneGroups[name].traverse((o) => o.layers.set(bit));
+});
+camera.layers.enableAll();
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__ctxLost = (window.__ctxLost || 0) + 1; });
+canvas.addEventListener('webglcontextrestored', () => { window.__ctxRestored = (window.__ctxRestored || 0) + 1; });
+window.__scenes = {
+  names: Object.keys(sceneBits),
+  toggle(name, on) { if (on) camera.layers.enable(sceneBits[name]); else camera.layers.disable(sceneBits[name]); },
+  irisMode(lite, transparent) { iris.mesh.material.uniforms.uLite.value = lite ? 1 : 0; iris.mesh.material.transparent = !!transparent; iris.mesh.material.needsUpdate = true; },
+  info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lost: window.__ctxLost || 0, restored: window.__ctxRestored || 0, frames: state.frames }; },
+};
 const at = Number(params.get('at'));
 if (params.has('at') && Number.isFinite(at)) {
   state.t = Math.min(SCORE.duration, Math.max(0, at));

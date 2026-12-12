@@ -7,6 +7,7 @@ ${EYE_LIB_GLSL}
 uniform float uSec;
 uniform float uOn;
 uniform float uCutKind;
+uniform float uLite;
 varying vec2 vP;
 float winG(float sec, float a, float b) { return ss(a - 0.75, a + 0.75, sec) * (1.0 - ss(b - 0.75, b + 0.75, sec)); }
 vec3 A = vec3(0.1, 0.25, 1.0);
@@ -29,6 +30,7 @@ vec3 targetF(vec3 base, float an, float rc, float n, float rot, float rad, vec3 
   return mix(o, inner, 1.0 - ss(0.42 - e, 0.42, d));
 }
 void main() {
+  if (uLite > 0.5) { gl_FragColor = vec4(0.25, 0.15, 0.45, uOn); return; }
   vec2 p = vP;
   float r = length(p);
   float an = atan(p.y, p.x) / TAU;
@@ -137,7 +139,7 @@ void main() {
 
 export function createIris() {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uOn: { value: 1 }, uCutKind: { value: Math.floor(unit(28) * 3) } },
+    uniforms: { uSec: { value: 0 }, uOn: { value: 1 }, uCutKind: { value: Math.floor(unit(28) * 3) }, uLite: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     transparent: true,
