@@ -140,7 +140,7 @@ function dustLayer() {
   geometry.setAttribute('aSpoke', new THREE.BufferAttribute(spoke, 1));
   geometry.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uPhrase: { value: 0 }, uDir: { value: 1 } },
+    uniforms: { uSec: { value: 0 }, uPhrase: { value: 0 }, uDir: { value: 1 }, uStreak: { value: 0 } },
     vertexShader: `
 attribute float aRing;
 attribute float aSpoke;
@@ -148,9 +148,10 @@ attribute float aRnd;
 uniform float uSec;
 uniform float uPhrase;
 uniform float uDir;
+uniform float uStreak;
 varying float vA;
 void main() {
-  float dd = fract(aRing / 25.0 - uSec / 100.0) * 300.0;
+  float dd = fract(aRing / 25.0 - uSec / mix(100.0, 8.0, uStreak)) * 300.0;
   float turn = mod(aRing, 2.0) * 2.0 - 1.0;
   float ang = aSpoke / 16.0 * 6.2831853 + aRing * 0.031 + turn * uDir * uPhrase / 8.0 * 6.2831853;
   float rad = 3.3 + aRnd * 1.6;
@@ -171,6 +172,20 @@ void main() {
     depthWrite: false,
   });
   return { mesh: new THREE.Points(geometry, material), material };
+}
+
+function domeMesh() {
+  const N = 12;
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff1a55 }), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < N; i++) {
+    const a = i * 2.4;
+    p.set(Math.cos(a) * 5.2, AXIS_Y + Math.sin(a) * 5.2, Z1 + 25 * i + 12);
+    m.compose(p, q, s);
+    inst.setMatrixAt(i, m);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  return inst;
 }
 
 function ribsGroup() {
@@ -212,7 +227,8 @@ export function createTunnel() {
   const ribs = ribsGroup();
   const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ color: 0xff3300 }));
   knot.position.set(0, AXIS_Y, -320);
-  group.add(dust.mesh, ribs, knot);
+  const domes = domeMesh();
+  group.add(dust.mesh, ribs, knot, domes);
   return {
     mesh: group,
     update(sec) {
@@ -224,6 +240,8 @@ export function createTunnel() {
       dust.material.uniforms.uSec.value = sec;
       dust.material.uniforms.uPhrase.value = sec / 12;
       knot.rotation.z = (sec * TAU) / 60;
+      dust.material.uniforms.uStreak.value = sec >= 60.35 && sec < 84.35 && dealt(1) ? 1 : 0;
+      domes.visible = dealt(3);
       for (const L of layers) {
         const u = L.material.uniforms;
         u.uSec.value = sec;
