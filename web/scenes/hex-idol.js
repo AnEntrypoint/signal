@@ -1,0 +1,104 @@
+import * as THREE from 'three';
+import { beatOf, barOf } from '../port/pulse-clock.js';
+
+const FRAMES = 9;
+const CENTRE = new THREE.Vector3(0, 15, -362);
+
+function hexPoints(r, z, t) {
+  const out = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + Math.PI / 6 + t;
+    out.push(r * Math.cos(a), r * Math.sin(a), z);
+  }
+  return out;
+}
+
+function frameSegments(i) {
+  const r = 11 * Math.pow(3, (i - 8) / 4), z = i * 0.6, t = ((8 - i) * Math.PI) / 12;
+  const gap = Math.min(0.38, r * 0.16);
+  const outer = hexPoints(r, z, t), inner = hexPoints(r - gap, z, t);
+  const pos = [], arc = [];
+  for (const ring of [outer, inner]) {
+    for (let k = 0; k < 6; k++) {
+      const a = k, b = (k + 1) % 6;
+      const pa = ring.slice(a * 3, a * 3 + 3), pb = ring.slice(b * 3, b * 3 + 3);
+      for (const [p, f] of [[pa, (k) / 6], [pb, (k + 1) / 6]]) {
+        pos.push(...p); arc.push(f);
+      }
+    }
+  }
+  return { pos, arc };
+}
+
+const VERT = `
+attribute float aArc;
+uniform float uSec;
+uniform float uBar;
+uniform float uDir;
+uniform float uRate;
+uniform float uIndex;
+varying float vLit;
+varying float vIndex;
+void main() {
+  float w = fract(aArc * 3.0 - uDir * uSec / 12.0 + uIndex * 0.33);
+  vLit = smoothstep(0.0, 0.06, w) * (1.0 - smoothstep(0.22, 0.42, w));
+  vIndex = uIndex;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const FRAG = `
+varying float vLit;
+varying float vIndex;
+vec3 hotOf(float i) {
+  float k = mod(i, 5.0);
+  if (k < 0.5) return vec3(1.0, 0.72, 0.0);
+  if (k < 1.5) return vec3(1.0, 0.0, 0.5);
+  if (k < 2.5) return vec3(0.03, 0.95, 0.06);
+  if (k < 3.5) return vec3(1.0, 0.3, 0.0);
+  return vec3(1.0, 0.02, 0.03);
+}
+void main() {
+  vec3 graph = vec3(0.2, 0.22, 0.3);
+  vec3 col = mix(graph, hotOf(vIndex), vLit * 0.9 + 0.1);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+export function createIdol() {
+  const group = new THREE.Group();
+  group.position.copy(CENTRE);
+  const frames = [];
+  for (let i = 0; i < FRAMES; i++) {
+    const { pos, arc } = frameSegments(i);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute('aArc', new THREE.Float32BufferAttribute(arc, 1));
+    const rate = (1 / 140 + ((i * 0.37) % 1) * (1 / 40 - 1 / 140)) * Math.PI * 2;
+    const dir = i % 2 ? -1 : 1;
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uDir: { value: dir }, uRate: { value: rate }, uIndex: { value: i } },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+    });
+    const mesh = new THREE.LineSegments(geometry, material);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    frames.push({ mesh, material, rate, dir, index: i, total: pos.length / 3 });
+  }
+  return {
+    mesh: group,
+    update(sec) {
+      group.visible = sec >= 81.35 && sec < 97.35;
+      for (const f of frames) {
+        const u = f.material.uniforms;
+        u.uSec.value = sec;
+        u.uBar.value = barOf(sec);
+        f.mesh.rotation.z = f.dir * f.rate * (sec - 80);
+        const reveal = Math.min(1, Math.max(0, (sec - 82.35) / 4 - f.index * 0.03));
+        const count = Math.floor(f.total * reveal) - (Math.floor(f.total * reveal) % 2);
+        f.mesh.geometry.setDrawRange(0, count);
+      }
+    },
+  };
+}
