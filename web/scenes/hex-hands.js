@@ -42,9 +42,30 @@ function handGroup(s) {
     }
     const curve = new THREE.CatmullRomCurve3(pts);
     addPart(group, new THREE.TubeGeometry(curve, 24, f.r, 8, false), new THREE.Vector3(0, 0, 0), black, hot);
+    const tip = pts[pts.length - 1];
+    const target = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 16), new THREE.MeshBasicMaterial({ color: 0xffb300, side: THREE.DoubleSide }));
+    target.position.copy(tip);
+    target.position.z += 0.2;
+    group.add(target);
   }
   addPart(group, new THREE.SphereGeometry(1, 16, 12), new THREE.Vector3(0, 2.6, 0), black, hot, [1.7, 3.2, 0.6]);
   addPart(group, new THREE.CylinderGeometry(1.7, 1.4, 14.2, 16), new THREE.Vector3(0, -6.9, 0), black, hot);
+  const palmTarget = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.6, 20), new THREE.MeshBasicMaterial({ color: 0xffb300, side: THREE.DoubleSide }));
+  palmTarget.position.set(0, 2.6, 0.7);
+  group.add(palmTarget);
+  const moire = [];
+  for (let k = 0; k < 6; k++) {
+    const pts = [];
+    for (let j = 0; j <= 48; j++) {
+      const a = (j / 48) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
+    }
+    const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x8a3a7a, transparent: true, opacity: 0.5 }));
+    loop.position.set(0, 2.6, 0.6);
+    group.add(loop);
+    moire.push(loop);
+  }
+  group.userData.moire = moire;
   group.scale.x = s;
   group.userData.hot = hot;
   return group;
@@ -67,6 +88,7 @@ export function createHands() {
         const kick = Math.exp(-5 * ((beatOf(sec) - 8 / 90) % 1 + 1) % 1) * liveJS(sec);
         const k = 0.35 + 0.65 * kick;
         h.userData.hot.color.setRGB(k, 0.165 * k, 0.541 * k);
+        h.userData.moire.forEach((loop, j) => loop.scale.setScalar((j * 1.6 + sec * 0.4) % 9.6 + 0.8));
       });
       root.visible = inLayer('hands', sec);
     },
