@@ -4,6 +4,8 @@ import { beatOf, barOf } from '../port/pulse-clock.js';
 
 const FRAMES = 9;
 const CENTRE = new THREE.Vector3(0, 15, -362);
+const LIT = new THREE.Color(1, 1, 1);
+const DIM = new THREE.Color(0.3, 0.3, 0.35);
 
 function hexPoints(r, z, t) {
   const out = [];
@@ -71,7 +73,7 @@ function beadsFor(i) {
   const gap = Math.min(0.38, r * 0.16);
   const mid = hexPoints(r - gap / 2, z, t);
   const per = i + 2, bs = Math.min(0.1, r * 0.035);
-  const inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 9, 1, 0.55) }), 6 * per);
+  const inst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 9, 1, 0.55) }), 6 * per);
   const m = new THREE.Matrix4(), s = new THREE.Vector3(bs, bs, bs), q = new THREE.Quaternion();
   let n = 0;
   for (let j = 0; j < 6; j++) {
@@ -131,8 +133,9 @@ export function createIdol() {
     const mesh = new THREE.LineSegments(geometry, material);
     mesh.frustumCulled = false;
     group.add(mesh);
-    mesh.add(beadsFor(i));
-    frames.push({ mesh, material, rate, dir, index: i, total: pos.length / 3 });
+    const beads = beadsFor(i);
+    mesh.add(beads);
+    frames.push({ mesh, material, rate, dir, index: i, total: pos.length / 3, beads });
   }
   return {
     mesh: group,
@@ -144,6 +147,11 @@ export function createIdol() {
         u.uBar.value = barOf(sec);
         f.mesh.rotation.z = f.dir * f.rate * (sec - 80);
         f.mesh.position.z = (f.index - 4) * 2.3 * fillAmount(sec);
+        if (f.beads) {
+          const step = Math.floor(barOf(sec) * 2);
+          for (let n = 0; n < f.beads.count; n++) f.beads.setColorAt(n, (n + step) % 6 === 0 ? LIT : DIM);
+          f.beads.instanceColor.needsUpdate = true;
+        }
         const reveal = Math.min(1, Math.max(0, (sec - 82.35) / 4 - f.index * 0.03));
         const count = Math.floor(f.total * reveal) - (Math.floor(f.total * reveal) % 2);
         f.mesh.geometry.setDrawRange(0, count);
