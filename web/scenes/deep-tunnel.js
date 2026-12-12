@@ -2,21 +2,13 @@ import * as THREE from 'three';
 import { breathJS, barOf } from '../port/pulse-clock.js';
 import { inLayer } from '../port/layers.js';
 import { pick } from '../port/seed.js';
+import { SIGHT_GLSL, applySight } from '../port/sight.js';
 
 const SEED_O = pick(30, 6);
 
 const AXIS_Y = 15, RAD = 6, Z0 = -36, Z1 = -336, TAU = Math.PI * 2;
 const GATES = 50;
 
-const SIGHT_GLSL = `
-float sightLine(vec3 w, vec3 cam) {
-  float zc = clamp(cam.z, -336.0, -36.0);
-  float dz = w.z - cam.z;
-  float t = (zc - cam.z) / (abs(dz) < 0.001 ? -0.001 : dz);
-  vec2 hit = cam.xy + (w.xy - cam.xy) * t - vec2(0.0, 15.0);
-  return step(length(hit), 6.0);
-}
-`;
 
 
 function wallGeometry() {
@@ -295,12 +287,16 @@ export function createTunnel() {
   const group = new THREE.Group();
   group.add(wall.mesh, gates.mesh, core.mesh);
   const layers = [wall, gates, core];
+  const camU = { value: new THREE.Vector3() };
   const dust = dustLayer();
   const ribs = ribsGroup();
   const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 0.45, 240, 12, 2, 3), new THREE.MeshBasicMaterial({ map: stripeTexture() }));
   knot.position.set(0, AXIS_Y, -320);
+  applySight(knot.material, camU);
   const domes = domeMesh();
+  applySight(domes.material, camU);
   const teeth = teethMesh();
+  applySight(teeth.material, camU);
   group.add(dust.mesh, ribs, knot, domes, teeth);
   return {
     mesh: group,
@@ -314,6 +310,7 @@ export function createTunnel() {
       dust.material.uniforms.uPhrase.value = sec / 12;
       knot.rotation.z = (sec * TAU) / 60;
       dust.material.uniforms.uCam.value.copy(cam);
+      camU.value.copy(cam);
       dust.material.uniforms.uStreak.value = sec >= 60.35 && sec < 84.35 && dealt(1) ? 1 : 0;
       domes.visible = dealt(3);
       teeth.visible = dealt(4);
