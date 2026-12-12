@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { breathJS, barOf } from '../port/pulse-clock.js';
 import { inLayer } from '../port/layers.js';
-import { breathJS, barOf, beatOf } from '../port/pulse-clock.js';
 
 const AXIS_Y = 15, RAD = 6, Z0 = -36, Z1 = -336, TAU = Math.PI * 2;
 const GATES = 50;
@@ -70,11 +70,22 @@ function coreGeometry() {
 const VERT = `
 attribute float depth;
 uniform float uBreath;
+uniform float uPinch;
+uniform float uDw;
+uniform float uPf;
 varying float vDepth;
+varying float vAng;
+float ss2(float a, float b, float x) {
+  float t = clamp((x - a) / (b - a), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
 void main() {
   vDepth = depth;
-  vec3 p = vec3(position.x, position.y, position.z);
-  p.xy = (p.xy - vec2(0.0, 15.0)) * uBreath + vec2(0.0, 15.0);
+  vAng = atan(position.y - 15.0, position.x) / 6.2831853;
+  float x = (depth - uDw) / 18.0;
+  float g = exp(-x * x) * ss2(0.0, 0.2, uPf) * ss2(1.0, 0.8, uPf) * uPinch;
+  float s = (1.0 - 0.62 * g) * uBreath;
+  vec3 p = vec3(position.x * s, (position.y - 15.0) * s + 15.0, position.z);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `;
@@ -84,7 +95,9 @@ uniform float uSec;
 uniform float uBar;
 uniform float uFlight;
 uniform float uOn;
+uniform float uTruchet;
 varying float vDepth;
+varying float vAng;
 void main() {
   float ph = vDepth / 72.0 - mix(uSec / 24.0, uSec / 4.0, uFlight);
   float d = abs(fract(ph) - 0.5) * 2.0;
@@ -94,38 +107,59 @@ void main() {
   vec3 body = mod(floor(vDepth / 12.0), 2.0) < 0.5 ? blue : violet;
   vec3 accent = mod(floor(vDepth / 36.0), 4.0) < 0.5 ? hot : body;
   vec3 lit = mix(body, accent, step(0.5, mod(floor(vDepth / 6.0), 3.0)) * 0.6);
-  gl_FragColor = vec4(mix(graph, lit, sweep), uOn);
+  vec3 colr = mix(graph, lit, sweep);
+  vec2 tq = vec2(vAng * 16.0, vDepth / 6.0);
+  vec2 cl = floor(tq);
+  vec2 fq = fract(tq);
+  float flip = step(0.5, fract(sin(dot(cl, vec2(12.9898, 78.233))) * 43758.5453));
+  fq.x = mix(fq.x, 1.0 - fq.x, flip);
+  float dT = min(abs(length(fq) - 0.5), abs(length(fq - 1.0) - 0.5));
+  float arc = (1.0 - smoothstep(0.05, 0.11, dT)) * uTruchet;
+  colr = mix(colr, hot, arc);
+  gl_FragColor = vec4(colr, uOn);
 }
 `;
 
-function layer(geometry, side) {
+function layer(geometry, side, truchet) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uFlight: { value: 0 }, uOn: { value: 1 }, uBreath: { value: 1 } },
+    uniforms: {
+      uSec: { value: 0 }, uBar: { value: 0 }, uFlight: { value: 0 }, uOn: { value: 1 }, uBreath: { value: 1 },
+      uPinch: { value: 0 }, uDw: { value: 150 }, uPf: { value: 0 }, uTruchet: { value: truchet ? 0 : 0 },
+    },
     vertexShader: VERT,
     fragmentShader: FRAG,
     side,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  return { mesh, material };
+  return { mesh, material, truchet };
 }
 
 export function createTunnel() {
-  const wall = layer(wallGeometry(), THREE.BackSide);
-  const gates = layer(gateGeometry(), THREE.DoubleSide);
-  const core = layer(coreGeometry(), THREE.DoubleSide);
+  const wall = layer(wallGeometry(), THREE.BackSide, true);
+  const gates = layer(gateGeometry(), THREE.DoubleSide, false);
+  const core = layer(coreGeometry(), THREE.DoubleSide, false);
   const group = new THREE.Group();
   group.add(wall.mesh, gates.mesh, core.mesh);
   const layers = [wall, gates, core];
   return {
     mesh: group,
     update(sec) {
+      const ph = Math.floor(sec / 12);
+      const pf = (sec / 12) % 1;
+      const dealt = (id) => ((id - 2 * ph + 60) % 6) < 2;
+      const dw = ((0.5 + ph * 0.37) % 1) * 150 + 70;
       group.visible = inLayer('tunnel', sec);
       for (const L of layers) {
-        L.material.uniforms.uSec.value = sec;
-        L.material.uniforms.uBar.value = barOf(sec);
-        L.material.uniforms.uFlight.value = sec >= 60.35 ? 1 : 0;
-        L.material.uniforms.uBreath.value = breathJS(sec);
+        const u = L.material.uniforms;
+        u.uSec.value = sec;
+        u.uBar.value = barOf(sec);
+        u.uFlight.value = sec >= 60.35 ? 1 : 0;
+        u.uBreath.value = breathJS(sec);
+        u.uPinch.value = dealt(0) ? 1 : 0;
+        u.uDw.value = dw;
+        u.uPf.value = pf;
+        u.uTruchet.value = L.truchet && dealt(5) ? 1 : 0;
       }
     },
   };
