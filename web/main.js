@@ -330,6 +330,7 @@ canvas.addEventListener('webglcontextrestored', () => { window.__ctxRestored = (
 window.__scenes = {
   names: Object.keys(sceneBits),
   toggle(name, on) { if (on) camera.layers.enable(sceneBits[name]); else camera.layers.disable(sceneBits[name]); },
+  irisMode(lite, transparent) { iris.mesh.material.uniforms.uLite.value = lite ? 1 : 0; iris.mesh.material.transparent = !!transparent; iris.mesh.material.needsUpdate = true; },
   info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lost: window.__ctxLost || 0, restored: window.__ctxRestored || 0, frames: state.frames }; },
 };
 const at = Number(params.get('at'));
