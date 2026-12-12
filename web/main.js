@@ -26,7 +26,7 @@ const hud = document.getElementById('hud');
 const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: 'low-power' });
 const maxRatio = Math.min(devicePixelRatio, 1.5);
 let quality = maxRatio;
 renderer.setPixelRatio(quality);
