@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BODIES, frame, tubeR, spine } from '../port/serpent-curve.js';
-import { breathJS, barOf } from '../port/pulse-clock.js';
+import { breathJS, beatOf, liveJS } from '../port/pulse-clock.js';
 import { inLayer } from '../port/layers.js';
 
 const TAU = Math.PI * 2;
@@ -8,7 +8,7 @@ const D = Math.PI / 180;
 
 function tubeGeometry(far) {
   const RN = far ? 24 : 48, SN = far ? 8 : 14;
-  const pos = [], aS = [], aKind = [], aRing = [], aPair = [], aRoot = [], aPhase = [], aRate = [], idx = [];
+  const pos = [], aS = [], aKind = [], aRing = [], aPair = [], aRoot = [], aPhase = [], aRate = [], aRad = [], idx = [];
   BODIES.forEach((b, bi) => {
     const pair = Math.floor(bi / 2);
     const root = spine(b, 0);
@@ -22,7 +22,7 @@ function tubeGeometry(far) {
         const n = [F.N[0] * ca + F.B[0] * sa, F.N[1] * ca + F.B[1] * sa, F.N[2] * ca + F.B[2] * sa];
         pos.push(F.P[0] + n[0] * r, F.P[1] + n[1] * r, F.P[2] + n[2] * r);
         aS.push(s); aKind.push(b[7]); aRing.push(b[8]); aPair.push(pair);
-        aRoot.push(root[0], root[2]); aPhase.push(phase); aRate.push(rate);
+        aRoot.push(root[0], root[2]); aPhase.push(phase); aRate.push(rate); aRad.push(b[1]);
         row.push(pos.length / 3 - 1);
       }
       rings.push(row);
@@ -41,6 +41,7 @@ function tubeGeometry(far) {
   g.setAttribute('aRoot', new THREE.Float32BufferAttribute(aRoot, 2));
   g.setAttribute('aPhase', new THREE.Float32BufferAttribute(aPhase, 1));
   g.setAttribute('aRate', new THREE.Float32BufferAttribute(aRate, 1));
+  g.setAttribute('aRad', new THREE.Float32BufferAttribute(aRad, 1));
   g.setIndex(idx);
   return g;
 }
@@ -53,8 +54,11 @@ attribute float aPair;
 attribute vec2 aRoot;
 attribute float aPhase;
 attribute float aRate;
+attribute float aRad;
 uniform float uSec;
 uniform float uBreath;
+uniform float uBeat;
+uniform float uLive;
 varying float vS;
 varying float vKind;
 varying float vPair;
@@ -69,8 +73,12 @@ void main() {
   float sway = sin(uSec * aRate * 0.52 + aPhase) * 0.08 * aS;
   vec2 rel = vec2(position.x - aRoot.x, position.z - aRoot.y);
   vec2 turned = vec2(rel.x * cos(sway) + rel.y * sin(sway), -rel.x * sin(sway) + rel.y * cos(sway));
+  float kick = exp(-5.0 * fract(uBeat - aRad / 90.0)) * uLive;
+  turned *= 1.0 + kick * 0.05 * aS;
   vec3 p = vec3(aRoot.x + turned.x, position.y, aRoot.y + turned.y) * uBreath;
   p.y += (1.0 - g) * 12.0;
+  float dip = max(0.0, sin(aS * 6.2831853 * 1.5 - uSec * aRate * 6.2831853 / 16.0 + aPhase)) * (1.0 - smoothstep(0.0, 0.35, aS)) * 2.2;
+  p.y -= dip * g;
   vS = aS; vKind = aKind; vPair = aPair; vPhase = aPhase;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
@@ -114,7 +122,7 @@ void main() {
 export function createSerpents() {
   const geometry = tubeGeometry(false);
   const material = new THREE.ShaderMaterial({
-    uniforms: { uSec: { value: 0 }, uBreath: { value: 1 }, uPeak: { value: 0 }, uCut: { value: 0 } },
+    uniforms: { uSec: { value: 0 }, uBreath: { value: 1 }, uPeak: { value: 0 }, uCut: { value: 0 }, uBeat: { value: 0 }, uLive: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     side: THREE.DoubleSide,
@@ -127,6 +135,8 @@ export function createSerpents() {
       const u = material.uniforms;
       u.uSec.value = sec;
       u.uBreath.value = breathJS(sec);
+      u.uBeat.value = beatOf(sec);
+      u.uLive.value = liveJS(sec);
       u.uPeak.value = sec >= 132.35 && sec < 180.35 ? 1 : 0;
       u.uCut.value = sec >= 42.35 && sec < 180.35 ? 1 : 0;
       mesh.visible = inLayer('serpents', sec);
