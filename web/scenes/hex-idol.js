@@ -7,6 +7,7 @@ const FRAMES = 9;
 const CENTRE = new THREE.Vector3(0, 15, -362);
 const LIT = new THREE.Color(1, 1, 1);
 const BLOOM_DEALT = pick(41, 3) < 2;
+const BLOOM_ORDER = [1, 5][pick(47, 2)];
 const DIM = new THREE.Color(0.3, 0.3, 0.35);
 
 function hexPoints(r, z, t) {
@@ -43,13 +44,14 @@ uniform float uDir;
 uniform float uRate;
 uniform float uIndex;
 uniform float uBloom;
+uniform float uOrder;
 varying float vLit;
 varying float vIndex;
 void main() {
   float w = fract(aArc * 3.0 - uDir * uSec / 12.0 + uIndex * 0.33);
   vLit = smoothstep(0.0, 0.06, w) * (1.0 - smoothstep(0.22, 0.42, w));
   vIndex = uIndex;
-  float sector = min(floor(atan(position.y, position.x) / 1.0471976 + 3.0), 5.0);
+  float sector = mod(min(floor(atan(position.y, position.x) / 1.0471976 + 3.0), 5.0) * uOrder, 6.0);
   if (sector >= uBloom) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   else gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
@@ -131,7 +133,7 @@ export function createIdol() {
     const rate = (1 / 140 + ((i * 0.37) % 1) * (1 / 40 - 1 / 140)) * Math.PI * 2;
     const dir = i % 2 ? -1 : 1;
     const material = new THREE.ShaderMaterial({
-      uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uDir: { value: dir }, uRate: { value: rate }, uIndex: { value: i }, uBloom: { value: 99 } },
+      uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uDir: { value: dir }, uRate: { value: rate }, uIndex: { value: i }, uBloom: { value: 99 }, uOrder: { value: BLOOM_ORDER } },
       vertexShader: VERT,
       fragmentShader: FRAG,
     });

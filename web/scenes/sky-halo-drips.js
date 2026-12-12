@@ -22,7 +22,8 @@ void main() {
   float head = step(length(vec2(vX - rx, s - Ld)) / 0.9, 1.0);
   vec3 col = mix(vec3(1.0, 0.3, 0.0), vec3(1.0, 0.72, 0.0), clamp(1.0 - s / max(Ld, 0.01), 0.0, 1.0));
   vec3 flame = mix(vec3(1.0, 0.2, 0.0), vec3(1.0, 0.95, 0.6), head);
-  col = uFlame > 0.5 ? flame : col;
+  float chev = mix(0.3, 1.0, step(0.5, fract((s - abs(vX - rx) * 0.7) / 0.8)));
+  col = uFlame > 0.5 ? flame : col * chev;
   gl_FragColor = vec4(col * (0.6 + 0.4 * head), max(stem, head) * uOn);
 }
 `;
@@ -58,6 +59,8 @@ void main() {
   float cw = r * 6.2831853 / cells;
   float bead = step(length(vec2(tc * cw, (bf - 0.5) * 1.6)), 0.3) * inH;
   float a = max(max(min(lines, 1.0), moire * 0.5) * inH, bead);
+  float chev = step(0.5, fract((r - 14.5) * 0.8 + abs(vP.x) / (r + 0.01) * 0.8 - uBar * 0.05)) * inH * 0.35;
+  a = max(a, chev);
   gl_FragColor = vec4(col * a, a * uOn);
 }
 `;
