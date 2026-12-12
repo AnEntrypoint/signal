@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { inLayer } from '../port/layers.js';
+import { barOf } from '../port/pulse-clock.js';
 
 const CENTRE = new THREE.Vector3(0, 15, -362);
 const LEN = [2.6, 1.9, 1.4, 1.0];
@@ -42,11 +43,15 @@ export function createCircuit() {
   const copies = COPIES.map((c, i) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
-    const mesh = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: c.color, transparent: true, opacity: c.opacity }));
+    const base = new THREE.Color(c.color);
+    const colors = new Float32Array(total * 3);
+    for (let v = 0; v < total; v++) colors.set([base.r, base.g, base.b], v * 3);
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mesh = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: c.opacity }));
     mesh.position.z = c.z;
     mesh.scale.setScalar(c.scale);
     group.add(mesh);
-    return { mesh, rate: c.rate, index: i };
+    return { mesh, rate: c.rate, index: i, base, colors };
   });
   return {
     mesh: group,
@@ -57,6 +62,15 @@ export function createCircuit() {
         const reveal = Math.min(1, Math.max(0, (sec - 84.35) / 4.5 - c.index * 0.2));
         const n = Math.floor(total * reveal);
         c.mesh.geometry.setDrawRange(0, n - (n % 2));
+        const step = Math.floor(barOf(sec) * 4);
+        for (let v = 0; v < total; v++) {
+          const lit = (Math.floor(v / 2) + step) % 12 < 2;
+          const k = lit ? 1 : 0.3;
+          c.colors[v * 3] = c.base.r * k;
+          c.colors[v * 3 + 1] = c.base.g * k;
+          c.colors[v * 3 + 2] = c.base.b * k;
+        }
+        c.mesh.geometry.attributes.color.needsUpdate = true;
       }
     },
   };
