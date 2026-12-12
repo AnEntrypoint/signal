@@ -3,6 +3,10 @@ import { SHOTS } from './data/shots.js';
 import { SCORE } from './data/score.js';
 import { createLids } from './scenes/seed-lids.js';
 import { createRays } from './scenes/pulse-rays.js';
+import { createIris } from './scenes/pulse-iris.js';
+import { createPupil } from './scenes/pulse-pupil.js';
+import { createBeads } from './scenes/pulse-beads.js';
+import { createKnot } from './scenes/pulse-knot.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
@@ -19,6 +23,14 @@ const lids = createLids();
 scene.add(lids.mesh);
 const rays = createRays();
 scene.add(rays.mesh);
+const iris = createIris();
+scene.add(iris.mesh);
+const pupil = createPupil();
+scene.add(pupil.mesh);
+const beads = createBeads();
+scene.add(beads.mesh);
+const knot = createKnot();
+scene.add(knot.mesh);
 
 const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
 const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
@@ -90,6 +102,10 @@ function frame(now) {
   }
   lids.update(state.t);
   rays.update(state.t);
+  iris.update(state.t);
+  pupil.update(state.t);
+  beads.update(state.t);
+  knot.update(state.t);
   placeCamera();
   renderer.render(scene, camera);
   updateHud();
