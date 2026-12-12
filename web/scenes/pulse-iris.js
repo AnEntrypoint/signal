@@ -86,7 +86,35 @@ void main() {
   col = col * (0.25 + 0.75 * lit);
 
   float eyeOn = max(winG(sec, 3.35, 57.35), winG(sec, 108.35, 195.0));
-  gl_FragColor = vec4(col, uOn * eyeOn);
+  float vMath = 1.0;
+  vec2 q0 = p / (vMath * 0.8 + 4.2);
+  float sc = 1.0;
+  for (int it = 0; it < 3; it++) {
+    q0 = fract(q0 * 0.5 + 0.5) * 2.0 - 1.0;
+    float kk = (vMath * 0.14 + 1.08) / max(dot(q0, q0), 0.02);
+    q0 *= kk;
+    sc *= kk;
+  }
+  float gv = min(abs(q0.y), abs(length(q0) - 1.0)) / sc;
+  float mSeed = 1.0 - smoothstep(0.012, 0.022, gv);
+  float sx1 = vMath * 0.8 + 1.7;
+  float lam = vMath * 0.18 + 0.55;
+  float wA = smoothstep(-0.12, 0.12, sin(length(p - vec2(sx1, 0.0)) * TAU / lam - bar * TAU));
+  float wB = smoothstep(-0.12, 0.12, sin(length(p - vec2(-sx1, 0.0)) * TAU / lam - bar * TAU));
+  float mPulse = abs(wA - wB);
+  float Rinv = mix(8.5, 5.0, smoothstep(180.35, 192.0, sec));
+  float ri = Rinv * Rinv / r * 1.5;
+  float mRet = step(fract(ri), 0.5) * step(fract(an * (vMath * 8.0 + 16.0) + floor(ri) * 0.5), 0.5);
+  float wSeed = winG(sec, 0.0, 12.35), wPulse = winG(sec, 12.35, 24.35), wRet = winG(sec, 180.35, 198.0);
+  float leadW = min(wSeed + wPulse + wRet, 1.0);
+  float leadM = min(mSeed * wSeed + mPulse * wPulse + mRet * wRet, 1.0);
+  vec3 Ac = mix(A, B, step(0.0, abs(p.x) - r * 0.6));
+  col = mix(col, mix(col, mix(A * 0.08, Ac, leadM), leadW), bandF(r, 5.3, 8.3, aa));
+  float hk = floor((r - 5.4) / 0.4);
+  float bf2 = floor(bar);
+  float cutRing = step(mod(hk + bf2, 4.0), 0.5);
+  float hole = step(5.4, r) * step(r, 9.0) * cutRing * step(12.35, sec);
+  gl_FragColor = vec4(col, uOn * eyeOn * (1.0 - hole));
 }
 `;
 
