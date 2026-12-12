@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { inLayer } from '../port/layers.js';
 import { beatOf, barOf } from '../port/pulse-clock.js';
+import { pick } from '../port/seed.js';
 
 const FRAMES = 9;
 const CENTRE = new THREE.Vector3(0, 15, -362);
 const LIT = new THREE.Color(1, 1, 1);
+const BLOOM_DEALT = pick(41, 3) < 2;
 const DIM = new THREE.Color(0.3, 0.3, 0.35);
 
 function hexPoints(r, z, t) {
@@ -40,13 +42,16 @@ uniform float uBar;
 uniform float uDir;
 uniform float uRate;
 uniform float uIndex;
+uniform float uBloom;
 varying float vLit;
 varying float vIndex;
 void main() {
   float w = fract(aArc * 3.0 - uDir * uSec / 12.0 + uIndex * 0.33);
   vLit = smoothstep(0.0, 0.06, w) * (1.0 - smoothstep(0.22, 0.42, w));
   vIndex = uIndex;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  float sector = min(floor(atan(position.y, position.x) / 1.0471976 + 3.0), 5.0);
+  if (sector >= uBloom) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  else gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -126,7 +131,7 @@ export function createIdol() {
     const rate = (1 / 140 + ((i * 0.37) % 1) * (1 / 40 - 1 / 140)) * Math.PI * 2;
     const dir = i % 2 ? -1 : 1;
     const material = new THREE.ShaderMaterial({
-      uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uDir: { value: dir }, uRate: { value: rate }, uIndex: { value: i } },
+      uniforms: { uSec: { value: 0 }, uBar: { value: 0 }, uDir: { value: dir }, uRate: { value: rate }, uIndex: { value: i }, uBloom: { value: 99 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
     });
@@ -144,6 +149,7 @@ export function createIdol() {
       for (const f of frames) {
         const u = f.material.uniforms;
         u.uSec.value = sec;
+        u.uBloom.value = BLOOM_DEALT && sec >= 84.35 ? Math.floor((sec - 84.35) / 1.5) + 1 : 99;
         u.uBar.value = barOf(sec);
         f.mesh.rotation.z = f.dir * f.rate * (sec - 80);
         f.mesh.position.z = (f.index - 4) * 2.3 * fillAmount(sec);
