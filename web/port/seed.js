@@ -19,7 +19,7 @@ export function unit(channel) {
   x ^= x >>> 13;
   x = Math.imul(x, 0xc2b2ae35) >>> 0;
   x ^= x >>> 16;
-  return x / 4294967296;
+  return (x >>> 0) / 4294967296;
 }
 
 export function pick(channel, n) {

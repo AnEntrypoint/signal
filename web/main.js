@@ -244,4 +244,11 @@ document.addEventListener('visibilitychange', () => {
 resize();
 state.dirty = true;
 kick();
+const at = Number(params.get('at'));
+if (params.has('at') && Number.isFinite(at)) {
+  state.t = Math.min(SCORE.duration, Math.max(0, at));
+  audio.currentTime = state.t;
+  state.dirty = true;
+  kick();
+}
 window.__signal = { play, pause, reset, seek(t) { state.t = t; state.dirty = true; kick(); }, state, get t() { return state.t; } };
