@@ -317,6 +317,19 @@ if (roomName) {
     });
   });
 }
+const sceneGroups = { lids: lids.mesh, rays: rays.mesh, iris: iris.mesh, pupil: pupil.mesh, beads: beads.mesh, knot: knot.mesh, halo: haloDrips.mesh, sun: sun.mesh, stalks: stalks.mesh, orbs: orbs.mesh, serpents: serpents.mesh, tunnel: tunnel.mesh, idol: idol.mesh, hands: hands.mesh, circuit: circuit.mesh, field: field.mesh };
+const sceneBits = {};
+Object.keys(sceneGroups).forEach((name, i) => {
+  const bit = i + 1;
+  sceneBits[name] = bit;
+  sceneGroups[name].traverse((o) => o.layers.set(bit));
+});
+camera.layers.enableAll();
+window.__scenes = {
+  names: Object.keys(sceneBits),
+  toggle(name, on) { if (on) camera.layers.enable(sceneBits[name]); else camera.layers.disable(sceneBits[name]); },
+  info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+};
 const at = Number(params.get('at'));
 if (params.has('at') && Number.isFinite(at)) {
   state.t = Math.min(SCORE.duration, Math.max(0, at));
