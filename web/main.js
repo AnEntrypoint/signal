@@ -18,6 +18,8 @@ import { createCircuit } from './scenes/hex-circuit.js';
 import { createSun } from './scenes/sky-sun.js';
 import { createHaloDrips } from './scenes/sky-halo-drips.js';
 
+import { SEED_TEXT } from './port/seed.js';
+
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
 const hud = document.getElementById('hud');
@@ -130,7 +132,8 @@ function frame(now) {
   state.last = now;
   state.lastFrame = now;
   if (state.playing) {
-    state.t = audioDriven() ? audio.currentTime : Math.min(SCORE.duration, state.t + dt);
+    if (link) state.t = Math.min(SCORE.duration, roomTime(Date.now()));
+    else state.t = audioDriven() ? audio.currentTime : Math.min(SCORE.duration, state.t + dt);
     if (state.t >= SCORE.duration) pause();
   }
   lids.update(state.t);
@@ -167,6 +170,7 @@ function kick() {
 function play() {
   if (state.playing) return;
   state.playing = true;
+  publishRoom();
   if (audio.src) audio.play().catch(() => {});
   state.last = 0;
   state.dirty = true;
@@ -176,6 +180,7 @@ function play() {
 function pause() {
   if (!state.playing) return;
   state.playing = false;
+  publishRoom();
   audio.pause();
   const shot = shotAt(state.t);
   free.eye.set(...shot.eye);
@@ -188,6 +193,7 @@ function pause() {
 
 function reset() {
   state.t = 0;
+  publishRoom();
   audio.currentTime = 0;
   state.dirty = true;
   kick();
@@ -244,6 +250,46 @@ document.addEventListener('visibilitychange', () => {
 resize();
 state.dirty = true;
 kick();
+let link = null;
+const shared = { t: 0, wall: 0, playing: false };
+const roomTime = (nowMs) => (shared.playing ? shared.t + (nowMs - shared.wall) / 1000 : shared.t);
+function publishRoom() {
+  if (!link) return;
+  shared.t = state.t;
+  shared.wall = Date.now();
+  shared.playing = state.playing;
+  link.publish({ t: shared.t, wall: shared.wall, playing: shared.playing, seed: SEED_TEXT });
+}
+function applyRoom(s) {
+  if (s.seed !== SEED_TEXT) {
+    const u = new URL(location.href);
+    u.searchParams.set('seed', s.seed);
+    location.replace(u.href);
+    return;
+  }
+  shared.t = s.t;
+  shared.wall = s.wall;
+  shared.playing = s.playing;
+  state.t = Math.min(SCORE.duration, roomTime(Date.now()));
+  state.playing = s.playing;
+  state.dirty = true;
+  kick();
+}
+const roomName = params.get('room');
+if (roomName) {
+  const at0 = Number(params.get('at'));
+  const t0 = Number.isFinite(at0) ? at0 : 0;
+  Object.assign(shared, { t: t0, wall: Date.now(), playing: false });
+  const initial = { k: 'state', t: t0, wall: shared.wall, playing: false, seed: SEED_TEXT };
+  import('./port/room.js').then(({ startRoom }) => {
+    link = startRoom({
+      room: roomName,
+      relays: params.get('relay') ? params.get('relay').split(',') : null,
+      initial,
+      onRemote: applyRoom,
+    });
+  });
+}
 const at = Number(params.get('at'));
 if (params.has('at') && Number.isFinite(at)) {
   state.t = Math.min(SCORE.duration, Math.max(0, at));
@@ -251,4 +297,4 @@ if (params.has('at') && Number.isFinite(at)) {
   state.dirty = true;
   kick();
 }
-window.__signal = { play, pause, reset, seek(t) { state.t = t; state.dirty = true; kick(); }, state, get t() { return state.t; } };
+window.__signal = { play, pause, reset, seek(t) { state.t = t; publishRoom(); state.dirty = true; kick(); }, state, get t() { return state.t; } };
