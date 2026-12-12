@@ -268,6 +268,15 @@ document.addEventListener('visibilitychange', () => {
 resize();
 state.dirty = true;
 kick();
+if (params.get('pre') !== '0') {
+  const hidden = [];
+  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.compileAsync(scene, camera).catch(() => {}).finally(() => {
+    hidden.forEach((o) => { o.visible = false; });
+    state.dirty = true;
+    kick();
+  });
+}
 let link = null;
 const shared = { t: 0, wall: 0, playing: false };
 const roomTime = (nowMs) => (shared.playing ? shared.t + (nowMs - shared.wall) / 1000 : shared.t);
