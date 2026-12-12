@@ -141,7 +141,7 @@ function adaptQuality(dt) {
   renderer.setSize(innerWidth, innerHeight, false);
 }
 
-function frame(now) {
+function frameBody(now) {
   state.raf = 0;
   if (document.hidden) return;
   if (state.playing && now - state.lastFrame < FRAME_MS) { state.raf = requestAnimationFrame(frame); return; }
@@ -177,6 +177,15 @@ function frame(now) {
   state.dirty = false;
   state.frames += 1;
   if (state.playing) state.raf = requestAnimationFrame(frame);
+}
+
+function frame(now) {
+  try {
+    frameBody(now);
+  } catch (err) {
+    window.__frameError = String((err && err.stack) || err);
+    state.raf = state.playing ? requestAnimationFrame(frame) : 0;
+  }
 }
 
 function kick() {
