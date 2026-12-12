@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Signal</title>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","wireweave":"./vendor/wireweave/src/index.js","wireweave/":"./vendor/wireweave/src/","nostr-tools":"./vendor/nostr-tools/index.js","xstate":"./vendor/xstate/index.js"}}</script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:13px/1.4 system-ui,sans-serif;color:#cfd8ff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:12px;bottom:10px;opacity:.8;pointer-events:none;white-space:pre}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud"></div>
+<audio id="track" preload="none"></audio>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
