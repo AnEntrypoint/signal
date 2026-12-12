@@ -77,6 +77,48 @@ void tryPair(float P, float Q, float r, float a, float s, inout float bestD, ino
     }
   }
 }
+vec2 fold7(vec2 z) {
+  float rr = length(z);
+  float PI7 = 0.44879895;
+  float af = abs(mod(atan(z.y, z.x) + PI7 + TAU_, TAU_ / 7.0) - PI7);
+  return rr * vec2(cos(af), sin(af));
+}
+vec3 hypF(vec2 p, vec3 A, vec3 B, vec3 H, float sec, float bar, float aa) {
+  float PI7 = 0.44879895;
+  float HQ = sqrt(0.25 - pow(sin(PI7), 2.0));
+  float HD = 0.5 / HQ, HR = sin(PI7) / HQ;
+  vec2 z = vec2(p.y, p.x) / 90.0;
+  float r02 = dot(z, z);
+  float tM = sin(sec * TAU_ / 24.0) * 0.3;
+  float nX = z.x + tM, dX = tM * z.x + 1.0, dY = tM * z.y;
+  float dn = dX * dX + dY * dY;
+  z = vec2((nX * dX + z.y * dY) / dn, (z.y * dX - nX * dY) / dn);
+  float gen = 0.0;
+  for (int it = 0; it < 7; it++) {
+    z = fold7(z);
+    float dx = z.x - HD;
+    float dd = max(dx * dx + z.y * z.y, 1e-5);
+    float ins = step(dd, HR * HR);
+    float kk = HR * HR / dd;
+    z = mix(z, vec2(dx * kk + HD, z.y * kk), ins);
+    gen += ins;
+  }
+  z = fold7(z);
+  float hs = max(1.0 - r02, 0.0) / max(1.0 - dot(z, z), 0.05) * 90.0;
+  float dEdge = (length(z - vec2(HD, 0.0)) - HR) * hs;
+  float dSpoke = min(z.y, abs(z.x * sin(PI7) - z.y * cos(PI7))) * hs;
+  float dHub = length(z) * hs;
+  float rimFade = smoothstep(0.02, 0.14, 1.0 - r02);
+  float genOn = 1.0 - step((sec - 96.35) / 0.75, gen);
+  float genLit = mod(gen - floor(bar), 4.0) < 0.5 ? 1.25 : 0.3;
+  vec3 drift = mix(A, B, sin((z.y * 9.0 + gen * 0.37 + sec / 24.0) * TAU_) * 0.5 + 0.5);
+  float wgt = (sin(z.y * 37.0 + gen * 1.7) * 0.5 + 0.5) * 0.09 + 0.04;
+  float dEdgeW = dEdge + sin(z.y * 23.0 + z.x * 17.0 + sec * 0.4) * 0.06;
+  vec3 hyp = drift * lineF(dEdgeW, wgt, aa) * genLit
+    + B * lineF(dSpoke, 0.03, aa) * 0.22
+    + targetF(dHub, 0.9, H, A, aa) * genLit;
+  return hyp * rimFade * genOn;
+}
 float armLit(float bestN, float F, float k) {
   float x = mod(bestN + F * 400.0 - k, F);
   return step(mod(2.0 * x, F), 0.5);
@@ -235,8 +277,8 @@ void main() {
   body = body * grown + WHITE * rim;
   float inReset = step(96.35, uSec) * (1.0 - step(108.35, uSec));
   float outsideReset = step(uRf, r);
-  vec3 lineArt = H * lineF(r - uRf, 0.12, aa) * 1.4;
-  body = mix(body, lineArt, inReset * outsideReset);
+  vec3 tiling = hypF(p, A, B, H, uSec, uBar, aa);
+  body = mix(body, tiling, outsideReset * inReset);
   float inward = fract(r / 90.0 + uBar / 3.0);
   float bands = smoothstep(0.0, 0.04, inward) * smoothstep(0.14, 0.05, inward);
   body *= mix(1.0, bands * 0.85 + 0.12, uUnder);
