@@ -19,7 +19,10 @@ function addPart(group, geometry, position, black, hot, scale = [1, 1, 1]) {
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), hot);
   edges.position.copy(position);
   edges.scale.set(...scale);
-  group.add(solid, edges);
+  const contour = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x4a1d3d, transparent: true, opacity: 0.6 }));
+  contour.position.copy(position);
+  contour.scale.set(...scale);
+  group.add(solid, edges, contour);
 }
 
 function handGroup(s) {
