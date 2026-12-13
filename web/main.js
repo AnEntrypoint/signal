@@ -26,11 +26,12 @@ const hud = document.getElementById('hud');
 const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: 'low-power' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: params.get('gpu') === 'hp' ? 'high-performance' : 'low-power' });
 const maxRatio = Math.min(devicePixelRatio, parseFloat(params.get('dpr')) || 1.5);
 let quality = maxRatio;
 renderer.setPixelRatio(quality);
 renderer.setClearColor(0x000000, 1);
+window.__renderer = renderer;
 const scene = new THREE.Scene();
 const eye = new THREE.Group();
 eye.position.set(0, 15, -34);
