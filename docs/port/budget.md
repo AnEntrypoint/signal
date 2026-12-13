@@ -19,6 +19,15 @@ Host: RTX 3060 Laptop GPU, ANGLE on Vulkan (renderer string `ANGLE (NVIDIA, Vulk
 
 Where the playing CPU is spent (bloom, clean run): the GPU process about 9 cores across twelve driver worker threads, the renderer's main thread about 3 cores (per-frame GL command encoding), the compositor about 0.2. The page's JavaScript is idle 94% of the time in the profile.
 
+## Trace and halo measurements (exclusive windows)
+
+Chrome traces beside process CPU (`cpu-trace-src/trace.mjs`), with the swap rate from `vmstat` recorded for each case so host load can be told apart. Renderer string: `ANGLE (NVIDIA, Vulkan 1.4.312, NVIDIA GeForce RTX 3060 Laptop GPU)`.
+
+- The GPU process's main thread is busy about 18 to 21 ms a frame (26 fps), and the renderer's main thread about 2.5 ms a frame. Those per-frame figures stayed the same whichever single scene was switched off.
+- Process CPU moved from run to run (the baseline read 5.4 cores in one run and 8.6 in another, on the same build), so one switch-off reading is not a measurement. The halo's apparent drop from 5.4 to 2.8 cores did not repeat: in the same window, the plane was 8.6 cores on and 9.9 off, and the annulus ring was 8.4 on and 5.3 off, with no consistent change in GPU time.
+- The halo is kept as drawn (the full plane); the annulus is available as `?halo=ring`.
+- The freeze that reads zero frames when a scene is switched off has no exception in the console (the frame guard logs one). The browser window was headful on a shared display, and Chrome pauses requestAnimationFrame for an occluded window, so the loop idles. The frame counter moved again later, which fits an occlusion pause.
+
 ## Status against the budget
 
 - **Idle near zero: met** (0.02 cores, one sample).
