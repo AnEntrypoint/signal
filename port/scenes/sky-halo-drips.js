@@ -76,7 +76,7 @@ void main() {
 export function createHaloDrips() {
   const group = new THREE.Group();
   const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 60),
+    new URLSearchParams(location.search).get('halo') === 'ring' ? new THREE.RingGeometry(14.3, 29.3, 128) : new THREE.PlaneGeometry(60, 60),
     new THREE.ShaderMaterial({ uniforms: { uBar: { value: 0 }, uOn: { value: 1 } }, vertexShader: HALO_VERT, fragmentShader: HALO_FRAG, transparent: true, depthWrite: false }),
   );
   halo.position.z = -1;
