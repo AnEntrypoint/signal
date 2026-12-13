@@ -28,6 +28,19 @@ Chrome traces beside process CPU (`cpu-trace-src/trace.mjs`), with the swap rate
 - The halo is kept as drawn (the full plane); the annulus is available as `?halo=ring`.
 - The freeze that reads zero frames when a scene is switched off has no exception in the console (the frame guard logs one). The browser window was headful on a shared display, and Chrome pauses requestAnimationFrame for an occluded window, so the loop idles. The frame counter moved again later, which fits an occlusion pause.
 
+## Frame-rate measurement (exclusive window)
+
+The per-frame overhead found in the item 0 window (about 19 ms of GPU main-thread time a frame, whatever is drawn) suggested that capping the frame rate would lower the playing CPU. The same build, one browser, measured at each cap:
+
+| Cap | Frames a second | Process cores | GPU main ms a frame |
+|---|---|---|---|
+| 30 (before) | 25.2 | 8.6 | 18.8 |
+| 24 (candidate default) | 23.0 | 8.1 | 19.0 |
+| 15 (probe) | 14.8 | 8.8 | 19.9 |
+| 30 (again) | 25.2 | 10.5 | 19.8 |
+
+The process CPU did not follow the frame rate: at 15 frames a second it was no lower than at 30. The GPU main-thread time per second fell with the frame rate, but the process CPU did not, so the spend is not per frame. The host was swapping hard during this run (about 14.8 GB of 20 GB swap in use, under 300 MB of RAM free), which moves process CPU. The 24 fps default was not committed; the cap stays at 30.
+
 ## Status against the budget
 
 - **Idle near zero: met** (0.02 cores, one sample).
