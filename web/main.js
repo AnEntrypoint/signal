@@ -70,6 +70,8 @@ eye.add(haloDrips.mesh);
 eye.add(sun.mesh);
 
 const free = { eye: new THREE.Vector3(0, 15, 78), yaw: 0, pitch: 0, fov: 50 };
+let rendering = true;
+window.__setRender = (on) => { rendering = !!on; state.dirty = true; kick(); };
 const state = { playing: false, resumeOnShow: false, t: 0, last: 0, lastFrame: 0, dirty: true, raf: 0, drag: null, frames: 0 };
 const FRAME_MS = 1000 / 30;
 
@@ -171,7 +173,7 @@ function frameBody(now) {
   sun.update(state.t);
   haloDrips.update(state.t);
   placeCamera();
-  renderer.render(scene, camera);
+  if (rendering) renderer.render(scene, camera);
   updateHud();
   if (!document.documentElement.classList.contains('spawn-world-shown')) document.documentElement.classList.add('spawn-world-shown');
   state.dirty = false;
