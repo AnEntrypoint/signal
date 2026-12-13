@@ -195,18 +195,25 @@ void main() {
 }
 
 function stripeTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 2;
-  const g = c.getContext('2d');
-  g.fillStyle = pick(32, 2) === 1 ? '#fff' : '#000';
-  g.fillRect(0, 0, 64, 2);
-  g.fillStyle = '#ff3300';
-  g.fillRect(0, 0, 32, 2);
-  const t = new THREE.CanvasTexture(c);
+  const width = 64;
+  const height = 2;
+  const far = pick(32, 2) === 1 ? [255, 255, 255] : [0, 0, 0];
+  const near = [255, 51, 0];
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = x < 32 ? near : far;
+      data.set([r, g, b, 255], (y * width + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(24, 1);
+  t.needsUpdate = true;
   return t;
 }
 

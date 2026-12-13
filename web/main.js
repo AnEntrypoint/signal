@@ -26,15 +26,16 @@ const hud = document.getElementById('hud');
 const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
-const powerPreference = params.get('gpu') === 'hp' ? 'high-performance' : 'low-power';
+const gpuChoice = { hp: 'high-performance', low: 'low-power' }[params.get('gpu')] || 'default';
 const antialias = params.get('aa') !== '0';
 const ctxMode = params.get('ctx') || 'default';
-const glContext = canvas.getContext('webgl2', { alpha: ctxMode === 'default', depth: true, stencil: false, antialias, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference, failIfMajorPerformanceCaveat: false, desynchronized: ctxMode === 'low' });
-const renderer = new THREE.WebGLRenderer({ canvas, context: glContext, antialias, powerPreference });
+const ownContext = ctxMode === 'default' ? null : canvas.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: gpuChoice, failIfMajorPerformanceCaveat: false, desynchronized: ctxMode === 'low' });
+const renderer = new THREE.WebGLRenderer(ownContext ? { canvas, context: ownContext, antialias, powerPreference: gpuChoice } : { canvas, antialias, powerPreference: gpuChoice });
+const glContext = renderer.getContext();
 window.__ctxAttrs = () => glContext.getContextAttributes();
+window.__backing = () => ({ ...backing, limit: sizeLimit(), quality });
 const maxRatio = Math.min(devicePixelRatio, parseFloat(params.get('dpr')) || 1.5);
 let quality = maxRatio;
-renderer.setPixelRatio(quality);
 renderer.setClearColor(0x000000, 1);
 window.__renderer = renderer;
 const scene = new THREE.Scene();
@@ -129,12 +130,27 @@ function placeCamera() {
   camera.updateProjectionMatrix();
 }
 
-function resize() {
-  const w = innerWidth, h = innerHeight;
+const sizeLimit = () => Math.max(1, Math.min(glContext.getParameter(glContext.MAX_TEXTURE_SIZE) || 4096, glContext.getParameter(glContext.MAX_RENDERBUFFER_SIZE) || 4096, ...(glContext.getParameter(glContext.MAX_VIEWPORT_DIMS) || [4096])));
+const backing = { w: 0, h: 0, cssW: 0, cssH: 0, pending: true, lost: false };
+function applySize() {
+  backing.pending = false;
+  const cssW = Math.max(1, Math.floor(innerWidth) || 1);
+  const cssH = Math.max(1, Math.floor(innerHeight) || 1);
+  const limit = sizeLimit();
+  const ratio = Math.min(quality, limit / cssW, limit / cssH);
+  const w = Math.max(1, Math.min(limit, Math.floor(cssW * ratio)));
+  const h = Math.max(1, Math.min(limit, Math.floor(cssH * ratio)));
+  camera.aspect = cssW / cssH;
+  if (w === backing.w && h === backing.h && cssW === backing.cssW && cssH === backing.cssH) return;
+  Object.assign(backing, { w, h, cssW, cssH });
+  renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  state.dirty = true;
-  kick();
+}
+
+let resizeTimer = 0;
+function resize() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { backing.pending = true; state.dirty = true; kick(); }, 120);
 }
 
 function updateHud() {
@@ -153,13 +169,12 @@ function adaptQuality(dt) {
   else if (frameEma < 36 && quality < maxRatio) quality = Math.min(maxRatio, quality * 1.25);
   else return;
   qualityChangedAt = t;
-  renderer.setPixelRatio(quality);
-  renderer.setSize(innerWidth, innerHeight, false);
+  backing.pending = true;
 }
 
 function frameBody(now) {
   state.raf = 0;
-  if (document.hidden) return;
+  if (document.hidden || backing.lost) return;
   if (state.playing && now - state.lastFrame < FRAME_MS) { state.raf = requestAnimationFrame(frame); return; }
   const dt = state.last ? Math.min(0.25, (now - state.last) / 1000) : 0;
   state.last = now;
@@ -186,6 +201,7 @@ function frameBody(now) {
   circuit.update(state.t);
   sun.update(state.t);
   haloDrips.update(state.t);
+  if (backing.pending) applySize();
   placeCamera();
   if (rendering) drawFrame();
   updateHud();
@@ -291,7 +307,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-resize();
+applySize();
 state.dirty = true;
 kick();
 if (params.get('pre') !== '0') {
@@ -351,8 +367,21 @@ Object.keys(sceneGroups).forEach((name, i) => {
   sceneGroups[name].traverse((o) => o.layers.set(bit));
 });
 camera.layers.enableAll();
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__ctxLost = (window.__ctxLost || 0) + 1; });
-canvas.addEventListener('webglcontextrestored', () => { window.__ctxRestored = (window.__ctxRestored || 0) + 1; });
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  window.__ctxLost = (window.__ctxLost || 0) + 1;
+  backing.lost = true;
+  if (state.raf) cancelAnimationFrame(state.raf);
+  state.raf = 0;
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  window.__ctxRestored = (window.__ctxRestored || 0) + 1;
+  backing.lost = false;
+  Object.assign(backing, { w: 0, h: 0, pending: true });
+  state.last = 0;
+  state.dirty = true;
+  kick();
+});
 window.__scenes = {
   names: Object.keys(sceneBits),
   toggle(name, on) { if (on) camera.layers.enable(sceneBits[name]); else camera.layers.disable(sceneBits[name]); },
