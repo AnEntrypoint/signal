@@ -26,7 +26,12 @@ const hud = document.getElementById('hud');
 const audio = document.getElementById('track');
 if (params.get('track')) audio.src = params.get('track');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: params.get('aa') !== '0', powerPreference: params.get('gpu') === 'hp' ? 'high-performance' : 'low-power' });
+const powerPreference = params.get('gpu') === 'hp' ? 'high-performance' : 'low-power';
+const antialias = params.get('aa') !== '0';
+const ctxMode = params.get('ctx') || 'default';
+const glContext = canvas.getContext('webgl2', { alpha: ctxMode === 'default', depth: true, stencil: false, antialias, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference, failIfMajorPerformanceCaveat: false, desynchronized: ctxMode === 'low' });
+const renderer = new THREE.WebGLRenderer({ canvas, context: glContext, antialias, powerPreference });
+window.__ctxAttrs = () => glContext.getContextAttributes();
 const maxRatio = Math.min(devicePixelRatio, parseFloat(params.get('dpr')) || 1.5);
 let quality = maxRatio;
 renderer.setPixelRatio(quality);
